@@ -202,7 +202,7 @@ export function MicroMarketsView({
                     >
                       <td className="py-3 pl-5 pr-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-slate-400 tabular-nums w-5">
+                          <span className="font-mono text-slate-500 tabular-nums w-5">
                             {String(idx + 1).padStart(2, '0')}
                           </span>
                           <div>
@@ -222,7 +222,7 @@ export function MicroMarketsView({
                         <span className={`font-mono font-semibold tabular-nums ${band.textClass}`}>
                           {composite.toFixed(1)}
                         </span>
-                        <div className="text-[10px] text-slate-400">{band.label}</div>
+                        <div className="text-[10px] text-slate-500">{band.label}</div>
                       </td>
                       <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
                         {market.scores.waterCivic.toFixed(1)}

@@ -123,13 +123,13 @@ export function LivabilityRadarChart({
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-slate-400">Bengaluru Avg</span>
+                        <span className="text-slate-500">Bengaluru Avg</span>
                         <span className="text-slate-300">
                           {row.cityAvg.toFixed(1)} ({deltaStr})
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-slate-400">Active Weight</span>
+                        <span className="text-slate-500">Active Weight</span>
                         <span className="text-teal-300">{row.weight}%</span>
                       </div>
                     </div>

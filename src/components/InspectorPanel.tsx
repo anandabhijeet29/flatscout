@@ -551,7 +551,7 @@ export function InspectorPanel({
                           </span>
                           <span className="font-mono tabular-nums text-slate-900">
                             <span className="font-semibold">{val.toFixed(1)}</span>
-                            <span className="text-slate-400"> · {weights[key]}%</span>
+                            <span className="text-slate-500"> · {weights[key]}%</span>
                           </span>
                         </div>
                         <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -746,7 +746,7 @@ export function InspectorPanel({
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-slate-900 truncate">
-                          <span className="font-mono text-slate-400 mr-2">
+                          <span className="font-mono text-slate-500 mr-2">
                             {String(index + 1).padStart(2, '0')}
                           </span>
                           {market.name}
@@ -760,7 +760,7 @@ export function InspectorPanel({
                         <div className={`text-sm font-mono font-semibold tabular-nums ${band.textClass}`}>
                           {score.toFixed(1)}
                         </div>
-                        <div className="text-[11px] text-slate-400">{band.label}</div>
+                        <div className="text-[11px] text-slate-500">{band.label}</div>
                       </div>
                     </button>
                   );

@@ -159,7 +159,7 @@ export function SearchIntelSection({
         <p className="text-[11px] text-slate-500">
           Latest Bengaluru news, Metro &amp; civic updates for {subject}
           {formattedUpdated ? (
-            <span className="font-mono tabular-nums text-slate-400">
+            <span className="font-mono tabular-nums text-slate-500">
               {' '}· Updated {formattedUpdated}
             </span>
           ) : null}
@@ -294,7 +294,7 @@ export function SearchIntelSection({
                       <ExternalLink className="w-3 h-3 mt-0.5 text-slate-400 shrink-0" />
                     </a>
                     {src.domain && (
-                      <div className="pl-4.5 text-[10px] font-mono text-slate-400">
+                      <div className="pl-4.5 text-[10px] font-mono text-slate-500">
                         {src.domain}
                       </div>
                     )}

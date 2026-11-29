@@ -362,7 +362,7 @@ export function ApartmentsTableView({
                       </td>
                       <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
                         <div>{market?.name ?? 'Outside covered markets'}</div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-slate-500">
                           {market?.zone}
                         </div>
                       </td>
@@ -389,10 +389,10 @@ export function ApartmentsTableView({
                             <span className={`font-mono font-semibold tabular-nums ${band.textClass}`}>
                               {livability.toFixed(1)}
                             </span>
-                            <span className="text-[11px] text-slate-400"> · {band.label}</span>
+                            <span className="text-[11px] text-slate-500"> · {band.label}</span>
                           </>
                         ) : (
-                          <span className="text-[11px] text-slate-400">Not scored</span>
+                          <span className="text-[11px] text-slate-500">Not scored</span>
                         )}
                       </td>
                       <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
