@@ -26,8 +26,20 @@
 /* Crisp cartographic Leaflet UI styling */
 .leaflet-container {
   font-family: var(--font-sans);
-  background: #f1f5f9;
+  background: #eef2f6;
   z-index: 1;
+}
+
+.leaflet-container img {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.flatscout-zone-label {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
 }
 
 .leaflet-control-zoom {
