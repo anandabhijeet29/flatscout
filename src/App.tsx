@@ -6,7 +6,6 @@ import { ApartmentsTableView } from './components/ApartmentsTableView';
 import { BengaluruMap } from './components/BengaluruMap';
 import { InspectorPanel } from './components/InspectorPanel';
 import { MicroMarketsView } from './components/MicroMarketsView';
-import { SchemaWorkbenchView } from './components/SchemaWorkbenchView';
 import { DEFAULT_WEIGHTS, STARTER_APARTMENTS } from './data/bengaluruData';
 import { GroundedMapPin } from './lib/mapsGrounding';
 import {
@@ -341,7 +340,6 @@ export default function App() {
     { id: 'map', label: 'Explore Map' },
     { id: 'apartments', label: 'Apartments' },
     { id: 'markets', label: 'Micro-Markets' },
-    { id: 'schema', label: 'PostGIS Schema' },
   ];
 
   return (
@@ -553,12 +551,6 @@ export default function App() {
                 setActiveView('map');
               }}
             />
-          </div>
-        )}
-
-        {activeView === 'schema' && (
-          <div className="flex-1 overflow-y-auto">
-            <SchemaWorkbenchView />
           </div>
         )}
       </main>

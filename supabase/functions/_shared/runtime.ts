@@ -2,7 +2,7 @@
 // call with model fallback, and a best-effort in-memory cache.
 import { GoogleGenAI, ThinkingLevel } from 'npm:@google/genai@3.6.1';
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
-import { DEFAULT_GEMINI_MODELS, isQuotaError, isTransientError, RequestError } from './grounding.ts';
+import { DEFAULT_GEMINI_MODELS, isQuotaError, isTimeoutError, isTransientError, RequestError } from './grounding.ts';
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -54,9 +54,16 @@ function geminiModels(): string[] {
   return fromEnv.length > 0 ? fromEnv : DEFAULT_GEMINI_MODELS;
 }
 
+// Hosted functions (and the local gateway) give up after 150 s, so every
+// attempt gets its own limit and the whole fallback chain stays under budget.
+const ATTEMPT_TIMEOUT_MS = 45_000;
+const TOTAL_BUDGET_MS = 110_000;
+
 /**
- * Tries each model in order (the first with low thinking). On quota errors
- * it moves straight to the next model; transient errors get one retry.
+ * Tries each model in order (the first with low thinking). Quota errors and
+ * timeouts move straight to the next model; transient errors (overload) get one
+ * retry first. Other errors (bad request, bad key) stop the chain.
+ * Logs each attempt's model, outcome and duration (never the prompt or key).
  */
 export async function generateGroundedWithFallback(
   ai: GoogleGenAI,
@@ -64,21 +71,34 @@ export async function generateGroundedWithFallback(
 ) {
   let lastError: unknown;
   const models = geminiModels();
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
   for (let i = 0; i < models.length; i++) {
-    const config: Record<string, unknown> = { tools: params.tools };
-    if (params.toolConfig) config.toolConfig = params.toolConfig;
-    if (i === 0) config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
-
     for (let retry = 0; retry < 2; retry++) {
+      const remaining = deadline - Date.now();
+      if (remaining < 5_000) throw lastError ?? new DOMException('Gemini budget exhausted', 'TimeoutError');
+
+      const config: Record<string, unknown> = {
+        tools: params.tools,
+        abortSignal: AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remaining)),
+      };
+      if (params.toolConfig) config.toolConfig = params.toolConfig;
+      if (i === 0) config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+
+      const started = Date.now();
       try {
-        return await ai.models.generateContent({ model: models[i], contents: params.contents, config });
+        const response = await ai.models.generateContent({ model: models[i], contents: params.contents, config });
+        console.info(`gemini ${models[i]}: ok in ${Date.now() - started} ms`);
+        return response;
       } catch (err) {
         lastError = err;
-        if (isQuotaError(err)) break;
-        if (isTransientError(err) && retry === 0) {
+        const kind = isTimeoutError(err) ? 'timeout' : isQuotaError(err) ? 'quota' : isTransientError(err) ? 'transient' : 'error';
+        console.warn(`gemini ${models[i]}: ${kind} after ${Date.now() - started} ms`);
+        if (kind === 'transient' && retry === 0) {
           await new Promise((r) => setTimeout(r, 600));
           continue;
         }
+        // Overloaded, out of quota or too slow: let the next model try.
+        if (kind !== 'error') break;
         throw err;
       }
     }

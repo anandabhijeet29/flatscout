@@ -1,6 +1,0 @@
-{
-  "name": "FlatScout",
-  "description": "Ready-to-move Bengaluru apartment tracker, 5-pillar micro-market livability map, and Supabase PostgreSQL + PostGIS schema workbench.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

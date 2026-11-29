@@ -1,0 +1,132 @@
+# FlatScout
+
+A personal research tool for buying a **ready-to-move apartment in Bengaluru**.
+Track the flats you are considering, check their Occupancy Certificate (OC)
+status, and compare micro-markets on a weighted, five-pillar livability score:
+
+| Pillar | What it covers |
+| --- | --- |
+| Water / Civic | Cauvery reach, borewell or tanker dependence, flooding, civic upkeep |
+| Commute | Metro and road access to the main job hubs |
+| Social Infra | Hospitals, schools, daily needs |
+| Green / AQI | Parks, tree cover, annual air quality |
+| Safety | Streetscape and safety perception |
+
+You set the pillar weights; the map, scorecards and rankings follow them. Live
+Google Search and Google Maps briefs (via Gemini grounding) add current news
+and nearby places for any market.
+
+> **Data status.** The ten bundled micro-market scores and boundaries are
+> hand-made placeholders (`data_source = 'placeholder'`), not measured data.
+> Treat them as a starting point to replace with sourced, dated figures.
+
+## Stack
+
+- **Frontend:** React 19, TypeScript 7, Vite 8, Tailwind CSS 4, Leaflet, Recharts
+- **Backend:** Supabase: Postgres + PostGIS, Row Level Security, magic-link auth
+- **Live intelligence:** Supabase Edge Functions (Deno) calling Gemini with
+  Google Search and Google Maps grounding
+- **Tooling:** Bun, Vitest, oxlint, pgTAP, GitHub Actions
+
+## How it fits together
+
+```
+Browser (Vite app, anon key)
+  ├─ supabase-js ──► Postgres (RLS: you only ever see your own rows)
+  │                    micro_markets  ← public read, PostGIS polygons
+  │                    apartments     ← location is a generated geography point;
+  │                                     a trigger assigns the micro-market
+  │                    weight_profiles, market_notes, site_visit_logs
+  └─ functions.invoke ─► Edge Functions (signed-in users only)
+                           maps-grounding / search-grounding ──► Gemini API
+```
+
+- The Gemini key lives only in Edge Function secrets, never in the browser.
+- Spatial logic is in the database: `micro_market_at(lat, lng)` and
+  `apartments_near(lat, lng, radius_m)` RPCs, plus triggers that keep each
+  flat's market in sync when a boundary changes.
+- Without Supabase env vars the app runs in a **preview mode** on the
+  bundled sample data.
+
+## Run it locally
+
+Prerequisites: Node 22+, Docker, and the [Supabase CLI](https://supabase.com/docs/guides/cli).
+The repo pins Bun via `packageManager`; `npx bun@1.4.5` works if you don't have it.
+
+```bash
+bun install
+```
+
+```bash
+npm run db:start
+```
+
+`db:start` boots Postgres, Auth, Studio and a mail catcher in Docker, applies
+`supabase/migrations`, and loads `supabase/seed.sql`.
+
+```bash
+cp .env.example .env.local
+```
+
+Fill `VITE_SUPABASE_ANON_KEY` from `supabase status`, then:
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000 and sign in with any email. The magic link lands in
+the local mail catcher (Mailpit) at http://127.0.0.1:54324.
+
+### Live Google briefs (optional)
+
+```bash
+cp supabase/functions/.env.example supabase/functions/.env
+```
+
+Put a `GEMINI_API_KEY` from a **billing-enabled** Google Cloud project in that
+file (free-tier keys have no quota for grounded calls), then:
+
+```bash
+supabase functions serve --env-file supabase/functions/.env
+```
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server on port 3000 |
+| `npm run build` | Production build to `dist/` |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | oxlint (TypeScript, React hooks, Vitest rules) |
+| `npm run test` | Vitest unit tests (app logic and Edge Function helpers) |
+| `npm run check` | typecheck + lint + unit tests |
+| `npm run db:test` | pgTAP tests for schema, RLS and PostGIS (needs `db:start`) |
+| `npm run db:reset` | Rebuild the local database from migrations + seed |
+| `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |
+
+CI (`.github/workflows/ci.yml`) runs the app checks and build, a Deno type
+check of the Edge Functions, and the pgTAP suite against a fresh Postgres.
+
+## Project layout
+
+```
+src/
+  App.tsx                 auth, data subscriptions, views
+  components/             map, inspector, apartments table, drawer, briefs
+  lib/data.ts             all Supabase reads and writes
+  lib/mappers.ts          row <-> domain model mapping
+  lib/domain.ts           validation shared with the DB constraints
+  data/bengaluruData.ts   pillar metadata, presets, placeholder markets
+supabase/
+  migrations/             schema, RLS, PostGIS (source of truth)
+  tests/                  pgTAP tests
+  functions/              maps-grounding, search-grounding, _shared helpers
+  seed.sql                placeholder micro-markets
+```
+
+## Scope
+
+FlatScout is a personal, non-commercial research tool. It does not list
+properties for sale, take leads or commissions, or act as a real-estate agent.
+Any public version would use only publicly available data with sources and
+dates shown.
