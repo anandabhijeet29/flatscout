@@ -297,7 +297,7 @@ export function ApartmentDrawer({
           </button>
         </div>
 
-        <form onSubmit={handleFormSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        <form onSubmit={handleFormSubmit} className="flex-1 min-h-0 overflow-y-auto px-6 pt-5 space-y-4">
           {error && (
             <div className="p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
               {error}
@@ -613,7 +613,7 @@ export function ApartmentDrawer({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+          <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
