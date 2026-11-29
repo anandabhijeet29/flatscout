@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
+import type { User } from '@supabase/supabase-js';
 import { LogIn, LogOut } from 'lucide-react';
 import { ApartmentDrawer } from './components/ApartmentDrawer';
 import { ApartmentsTableView } from './components/ApartmentsTableView';
@@ -14,21 +14,21 @@ import {
 } from './data/bengaluruData';
 import { GroundedMapPin } from './lib/mapsGrounding';
 import {
-  auth,
-  createApartmentDoc,
-  deleteApartmentDoc,
-  ensureUserWorkspace,
-  saveLivabilityWeightsDoc,
-  saveMarketNoteDoc,
-  seedStarterApartmentsToCloud,
-  signInWithGoogle,
+  createApartment,
+  deleteApartment,
+  onAuthChange,
+  saveLivabilityWeights,
+  saveMarketNote,
+  seedSampleApartments,
+  sendSignInLink,
   signOutUser,
   subscribeApartments,
   subscribeLivabilityWeights,
   subscribeMarketNotes,
-  updateApartmentDoc,
+  updateApartment,
   updateApartmentStatusAndNotes,
-} from './lib/firebase';
+} from './lib/data';
+import { isSupabaseConfigured } from './lib/supabase';
 import {
   ApartmentFormInput,
   ApartmentStatus,
@@ -52,9 +52,14 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
+  const [signInEmail, setSignInEmail] = useState('');
+  const [linkSentTo, setLinkSentTo] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
+  // Data effects key on the id, not the User object: token refreshes produce
+  // a new object for the same user and shouldn't trigger a reload.
+  const userId = user?.id ?? null;
 
-  // Domain state (Firestore-backed when signed in, local preview otherwise)
+  // Domain state (Supabase-backed when signed in, local preview otherwise)
   const [apartments, setApartments] = useState<TrackedApartment[]>(() =>
     buildLocalStarterApartments()
   );
@@ -90,20 +95,20 @@ export default function App() {
     [weights, savedWeights]
   );
 
-  // Observe Firebase Auth state
+  // Observe Supabase auth state
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (nextUser) => {
+    return onAuthChange((nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
+      if (nextUser) setLinkSentTo(null);
     });
-    return () => unsub();
   }, []);
 
-  // Sync Firestore when signed in; reset to local preview on sign out
+  // Load the signed-in user's data; reset to local preview on sign out
   useEffect(() => {
     if (!authReady) return;
 
-    if (!user) {
+    if (!userId) {
       setApartments(buildLocalStarterApartments());
       setWeights(DEFAULT_WEIGHTS);
       setSavedWeights(DEFAULT_WEIGHTS);
@@ -112,67 +117,41 @@ export default function App() {
       return;
     }
 
-    let cancelled = false;
-    let unsubApts: (() => void) | null = null;
-    let unsubWeights: (() => void) | null = null;
-    let unsubNotes: (() => void) | null = null;
-
     setLoadingApartments(true);
     setBannerError(null);
+    setApartments([]);
 
-    ensureUserWorkspace(user)
-      .then(async (wasCreated) => {
-        if (cancelled) return;
-        if (wasCreated) {
-          await seedStarterApartmentsToCloud(user.uid);
-        }
-        if (cancelled) return;
+    const unsubApts = subscribeApartments(
+      (rows) => {
+        setApartments(rows);
+        setLoadingApartments(false);
+      },
+      (err) => {
+        setBannerError(err.message);
+        setLoadingApartments(false);
+      }
+    );
 
-        unsubApts = subscribeApartments(
-          user.uid,
-          (rows) => {
-            setApartments(rows);
-            setLoadingApartments(false);
-          },
-          (err) => {
-            setBannerError(err.message);
-            setLoadingApartments(false);
-          }
-        );
+    const unsubWeights = subscribeLivabilityWeights(
+      (w) => {
+        const next = w ?? DEFAULT_WEIGHTS;
+        setWeights(next);
+        setSavedWeights(next);
+      },
+      (err) => setBannerError(err.message)
+    );
 
-        unsubWeights = subscribeLivabilityWeights(
-          user.uid,
-          (w) => {
-            if (w) {
-              setWeights(w);
-              setSavedWeights(w);
-            }
-          },
-          (err) => setBannerError(err.message)
-        );
-
-        unsubNotes = subscribeMarketNotes(
-          user.uid,
-          (notesMap) => setMarketNotes(notesMap),
-          (err) => setBannerError(err.message)
-        );
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setBannerError(
-            err instanceof Error ? err.message : 'Unable to initialize workspace.'
-          );
-          setLoadingApartments(false);
-        }
-      });
+    const unsubNotes = subscribeMarketNotes(
+      (notesMap) => setMarketNotes(notesMap),
+      (err) => setBannerError(err.message)
+    );
 
     return () => {
-      cancelled = true;
-      unsubApts?.();
-      unsubWeights?.();
-      unsubNotes?.();
+      unsubApts();
+      unsubWeights();
+      unsubNotes();
     };
-  }, [authReady, user]);
+  }, [authReady, userId]);
 
   const selectedMarket = useMemo(
     () => BENGALURU_MICRO_MARKETS.find((m) => m.id === selectedMarketId) ?? null,
@@ -184,15 +163,17 @@ export default function App() {
     [apartments, selectedApartmentId]
   );
 
-  const handleSignIn = async () => {
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = signInEmail.trim();
+    if (!email) return;
     setAuthBusy(true);
     setBannerError(null);
     try {
-      await signInWithGoogle();
+      await sendSignInLink(email);
+      setLinkSentTo(email);
     } catch (err) {
-      setBannerError(
-        err instanceof Error ? err.message : 'Google sign-in was cancelled.'
-      );
+      setBannerError(err instanceof Error ? err.message : 'Could not send the sign-in link.');
     } finally {
       setAuthBusy(false);
     }
@@ -268,10 +249,10 @@ export default function App() {
   ) => {
     if (user) {
       if (editingId) {
-        await updateApartmentDoc(user.uid, editingId, input);
+        await updateApartment(editingId, input);
         setSelectedApartmentId(editingId);
       } else {
-        const newId = await createApartmentDoc(user.uid, input);
+        const newId = await createApartment(input);
         setSelectedApartmentId(newId);
         setSelectedMarketId(input.microMarketId);
       }
@@ -302,8 +283,7 @@ export default function App() {
     notes: string
   ) => {
     if (user) {
-      const legacy = apartments.find((a) => a.id === apartmentId)?.legacyOcField ?? false;
-      await updateApartmentStatusAndNotes(user.uid, apartmentId, status, notes, legacy);
+      await updateApartmentStatusAndNotes(apartmentId, status, notes);
       return;
     }
     setApartments((prev) =>
@@ -313,7 +293,7 @@ export default function App() {
 
   const handleDeleteApartment = async (apartmentId: string) => {
     if (user) {
-      await deleteApartmentDoc(user.uid, apartmentId);
+      await deleteApartment(apartmentId);
     } else {
       setApartments((prev) => prev.filter((a) => a.id !== apartmentId));
     }
@@ -324,7 +304,7 @@ export default function App() {
 
   const handleSaveWeights = async () => {
     if (user) {
-      await saveLivabilityWeightsDoc(user.uid, weights);
+      await saveLivabilityWeights(user.id, weights);
       setSavedWeights(weights);
     } else {
       setSavedWeights(weights);
@@ -337,7 +317,7 @@ export default function App() {
     note: string
   ) => {
     if (user) {
-      await saveMarketNoteDoc(user.uid, marketId, verdict, note);
+      await saveMarketNote(user.id, marketId, verdict, note);
       return;
     }
     setMarketNotes((prev) => ({
@@ -353,7 +333,7 @@ export default function App() {
 
   const handleSeedStarter = async () => {
     if (user) {
-      await seedStarterApartmentsToCloud(user.uid);
+      await seedSampleApartments();
     } else {
       setApartments(buildLocalStarterApartments());
     }
@@ -431,9 +411,7 @@ export default function App() {
         <div className="flex items-center gap-3">
           {user ? (
             <>
-              <span className="text-slate-700 truncate max-w-[200px]">
-                {user.displayName || user.email}
-              </span>
+              <span className="text-slate-700 truncate max-w-[200px]">{user.email}</span>
               <span aria-hidden="true" className="text-slate-300">
                 /
               </span>
@@ -447,16 +425,43 @@ export default function App() {
                 <span>Sign out</span>
               </button>
             </>
+          ) : !isSupabaseConfigured ? (
+            <span className="text-slate-500">Preview mode: sign-in isn't configured here</span>
+          ) : linkSentTo ? (
+            <span className="text-slate-700">
+              Check <span className="font-medium">{linkSentTo}</span> for your sign-in link
+              <button
+                type="button"
+                onClick={() => setLinkSentTo(null)}
+                className="ml-2 font-medium text-teal-800 underline"
+              >
+                Use another email
+              </button>
+            </span>
           ) : (
-            <button
-              type="button"
-              disabled={authBusy}
-              onClick={handleSignIn}
-              className="inline-flex items-center gap-1.5 font-medium text-teal-800 hover:text-teal-950 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <LogIn className="w-3.5 h-3.5" />
-              <span>{authBusy ? 'Signing in...' : 'Sign in with Google to save changes'}</span>
-            </button>
+            <form onSubmit={handleSignIn} className="flex items-center gap-2">
+              <label htmlFor="signin-email" className="sr-only">
+                Email
+              </label>
+              <input
+                id="signin-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={signInEmail}
+                onChange={(e) => setSignInEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="h-7 w-48 px-2 text-xs text-slate-900 bg-white border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
+              />
+              <button
+                type="submit"
+                disabled={authBusy}
+                className="inline-flex items-center gap-1.5 font-medium text-teal-800 hover:text-teal-950 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-60"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>{authBusy ? 'Sending...' : 'Email me a sign-in link'}</span>
+              </button>
+            </form>
           )}
         </div>
       </div>

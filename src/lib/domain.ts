@@ -74,17 +74,28 @@ export function ocLabel(
   return { label: 'OC not checked', tone: 'neutral' };
 }
 
-/** Strips anything after the message so errors shown in the UI carry no PII. */
-export function describeFirestoreError(
-  error: unknown,
-  operation: string,
-  path: string | null
-): string {
-  const raw = error instanceof Error ? error.message : String(error);
+/** Postgres error codes the app explains in plain language. */
+const PG_ERROR_REASONS: Record<string, string> = {
+  '42501': 'permission denied',
+  '23514': 'rejected by a data rule',
+  '23503': 'refers to something that does not exist or is not yours',
+  '23505': 'already exists',
+};
+
+/**
+ * Turns a Supabase/Postgres error into a readable message for the UI. It uses
+ * only the error's message and code (never account details), so it is safe to
+ * show on screen and in the console.
+ */
+export function describeDataError(error: unknown, operation: string): string {
+  const raw =
+    typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as { message: unknown }).message)
+      : String(error);
   const code =
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code: unknown }).code)
       : '';
-  const reason = code === 'permission-denied' ? 'permission denied' : raw;
-  return `Could not ${operation}${path ? ` (${path})` : ''}: ${reason}`;
+  const reason = PG_ERROR_REASONS[code];
+  return `Could not ${operation}: ${reason ? `${reason} (${raw})` : raw}`;
 }
