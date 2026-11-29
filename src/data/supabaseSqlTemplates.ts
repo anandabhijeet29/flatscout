@@ -428,9 +428,9 @@ export default function BengaluruLivabilityMap() {
     if (!containerRef.current || mapRef.current) return;
 
     const map = L.map(containerRef.current).setView([12.9716, 77.5946], 11);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-      maxZoom: 19,
+    L.tileLayer('https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; Stadia Maps &copy; OpenMapTiles &copy; OpenStreetMap contributors',
+      maxZoom: 20,
     }).addTo(map);
 
     mapRef.current = map;
