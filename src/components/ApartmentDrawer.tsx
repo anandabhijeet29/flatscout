@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Crosshair, X } from 'lucide-react';
 import {
-  BENGALURU_MICRO_MARKETS,
   BHK_OPTIONS,
   findEnclosingMicroMarket,
   STATUS_OPTIONS,
@@ -14,6 +13,9 @@ import {
   UNMAPPED_MARKET_ID,
   validateOc,
 } from '../lib/domain';
+import { microMarketAt } from '../lib/data';
+import { useMicroMarkets } from '../lib/markets';
+import { isSupabaseConfigured } from '../lib/supabase';
 import {
   ApartmentFormInput,
   ApartmentStatus,
@@ -49,9 +51,8 @@ export function ApartmentDrawer({
   onClose,
   onSubmit,
 }: ApartmentDrawerProps) {
-  const defaultMarket =
-    BENGALURU_MICRO_MARKETS.find((m) => m.id === initialMarketId) ||
-    BENGALURU_MICRO_MARKETS[0];
+  const markets = useMicroMarkets();
+  const defaultMarket = markets.find((m) => m.id === initialMarketId) || markets[0];
 
   const [name, setName] = useState('');
   const [builder, setBuilder] = useState('');
@@ -91,9 +92,7 @@ export function ApartmentDrawer({
       setStatus(editingApartment.status);
       setNotes(editingApartment.notes);
     } else {
-      const m =
-        BENGALURU_MICRO_MARKETS.find((x) => x.id === initialMarketId) ||
-        BENGALURU_MICRO_MARKETS[0];
+      const m = markets.find((x) => x.id === initialMarketId) || markets[0];
       setName('');
       setBuilder('');
       setLat(m.center[0].toFixed(5));
@@ -121,21 +120,51 @@ export function ApartmentDrawer({
     }
   }, [pickedCoords]);
 
-  // The micro-market always follows the coordinates, so a flat can never be
-  // stored under a market its pin is not inside.
-  const detectedMarket = useMemo(() => {
+  // The micro-market always follows the coordinates. With Supabase, PostGIS
+  // answers (micro_market_at: the same ST_Covers check the save trigger
+  // uses); without it, the client-side check on the loaded polygons does.
+  // `undefined` while a lookup is in flight.
+  const [detectedMarketId, setDetectedMarketId] = useState<string | null | undefined>(
+    undefined
+  );
+
+  useEffect(() => {
     const la = Number(lat);
     const ln = Number(lng);
-    if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
-    return findEnclosingMicroMarket(la, ln);
-  }, [lat, lng]);
+    if (lat === '' || lng === '' || !Number.isFinite(la) || !Number.isFinite(ln)) {
+      setDetectedMarketId(null);
+      return;
+    }
+    const clientSide = () => findEnclosingMicroMarket(la, ln, markets)?.id ?? null;
+    if (!isSupabaseConfigured) {
+      setDetectedMarketId(clientSide());
+      return;
+    }
+    let cancelled = false;
+    setDetectedMarketId(undefined);
+    // Debounced: typing coordinates shouldn't fire a request per keystroke.
+    const timer = setTimeout(() => {
+      microMarketAt(la, ln).then(
+        (id) => !cancelled && setDetectedMarketId(id),
+        () => !cancelled && setDetectedMarketId(clientSide())
+      );
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [lat, lng, markets]);
+
+  const detectedMarket =
+    detectedMarketId ? markets.find((m) => m.id === detectedMarketId) ?? null : null;
+  const checkingMarket = detectedMarketId === undefined;
 
   if (!open) return null;
 
   const maxYear = maxPossessionYear();
 
   const handleMarketSelect = (nextMarketId: string) => {
-    const m = BENGALURU_MICRO_MARKETS.find((x) => x.id === nextMarketId);
+    const m = markets.find((x) => x.id === nextMarketId);
     if (m) {
       setLat(m.center[0].toFixed(5));
       setLng(m.center[1].toFixed(5));
@@ -297,10 +326,10 @@ export function ApartmentDrawer({
                 >
                   {!detectedMarket && (
                     <option value={UNMAPPED_MARKET_ID} disabled>
-                      Outside covered markets
+                      {checkingMarket ? 'Checking…' : 'Outside covered markets'}
                     </option>
                   )}
-                  {BENGALURU_MICRO_MARKETS.map((m) => (
+                  {markets.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
                     </option>
@@ -354,7 +383,9 @@ export function ApartmentDrawer({
                   />
                 </div>
               </div>
-              {detectedMarket ? (
+              {checkingMarket ? (
+                <p className="text-[11px] text-slate-500">Checking which micro-market this is in…</p>
+              ) : detectedMarket ? (
                 <p className="text-[11px] text-slate-500">
                   Inside <span className="font-medium text-slate-700">{detectedMarket.name}</span>.
                   The micro-market follows the pin.

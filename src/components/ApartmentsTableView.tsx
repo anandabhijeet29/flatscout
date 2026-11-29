@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpDown, MapPin, Plus, Search } from 'lucide-react';
 import { ocLabel } from '../lib/domain';
+import { useMicroMarkets } from '../lib/markets';
 import {
-  BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
   STARTER_APARTMENTS,
   formatPricePerSqft,
@@ -46,10 +46,11 @@ export function ApartmentsTableView({
   const [sortKey, setSortKey] = useState<SortKey>('livability');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [seeding, setSeeding] = useState(false);
+  const markets = useMicroMarkets();
 
   const marketById = useMemo(() => {
-    return new Map(BENGALURU_MICRO_MARKETS.map((m) => [m.id, m]));
-  }, []);
+    return new Map(markets.map((m) => [m.id, m]));
+  }, [markets]);
 
   const rows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -188,7 +189,7 @@ export function ApartmentsTableView({
             className="h-9 px-3 text-xs text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
           >
             <option value="all">All 10 Micro-Markets</option>
-            {BENGALURU_MICRO_MARKETS.map((m) => (
+            {markets.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
               </option>

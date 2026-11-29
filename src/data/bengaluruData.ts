@@ -688,8 +688,12 @@ export function getScoreBand(score: number): {
  * deliberately no nearest-centroid fallback: that silently gave far-away flats
  * (e.g. Electronic City) another market's livability score.
  */
-export function findEnclosingMicroMarket(lat: number, lng: number): MicroMarket | null {
-  for (const market of BENGALURU_MICRO_MARKETS) {
+export function findEnclosingMicroMarket(
+  lat: number,
+  lng: number,
+  markets: MicroMarket[] = BENGALURU_MICRO_MARKETS
+): MicroMarket | null {
+  for (const market of markets) {
     const poly = market.polygon;
     let inside = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {

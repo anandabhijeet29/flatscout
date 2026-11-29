@@ -3,6 +3,7 @@ import {
   ApartmentFormInput,
   BhkOption,
   LivabilityWeights,
+  MicroMarket,
   MicroMarketNote,
   TrackedApartment,
 } from '../types/flatscout';
@@ -12,6 +13,7 @@ type Tables = Database['public']['Tables'];
 export type ApartmentRow = Tables['apartments']['Row'];
 export type WeightProfileRow = Tables['weight_profiles']['Row'];
 export type MarketNoteRow = Tables['market_notes']['Row'];
+export type MicroMarketRow = Tables['micro_markets']['Row'];
 
 /**
  * Columns the app reads. Deliberately excludes `location`: it is generated
@@ -105,5 +107,88 @@ export function rowToMarketNote(row: MarketNoteRow): MicroMarketNote {
     verdict: row.verdict,
     note: row.note,
     updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * Columns the app reads from micro_markets. Uses the generated center_lat /
+ * center_lng / boundary_geojson instead of the raw geography columns.
+ */
+export const MICRO_MARKET_COLUMNS =
+  'id, name, zone, center_lat, center_lng, boundary_geojson, median_price_per_sqft, bwssb_cauvery_pct, avg_aqi, metro_access, flood_risk, score_water_civic, score_commute, score_social_infra, score_green_aqi, score_safety, summary, civic_notes';
+
+export type SelectedMicroMarketRow = Pick<
+  MicroMarketRow,
+  | 'id'
+  | 'name'
+  | 'zone'
+  | 'center_lat'
+  | 'center_lng'
+  | 'boundary_geojson'
+  | 'median_price_per_sqft'
+  | 'bwssb_cauvery_pct'
+  | 'avg_aqi'
+  | 'metro_access'
+  | 'flood_risk'
+  | 'score_water_civic'
+  | 'score_commute'
+  | 'score_social_infra'
+  | 'score_green_aqi'
+  | 'score_safety'
+  | 'summary'
+  | 'civic_notes'
+>;
+
+/**
+ * Converts a GeoJSON Polygon's outer ring ([lng, lat] pairs, closed) to the
+ * app's [lat, lng] ring without the repeated closing point. Returns null for
+ * anything that isn't a usable polygon.
+ */
+export function geoJsonPolygonToRing(geojson: unknown): [number, number][] | null {
+  if (
+    typeof geojson !== 'object' ||
+    geojson === null ||
+    (geojson as { type?: unknown }).type !== 'Polygon'
+  ) {
+    return null;
+  }
+  const outer = (geojson as { coordinates?: unknown }).coordinates;
+  if (!Array.isArray(outer) || !Array.isArray(outer[0])) return null;
+  const ring = (outer[0] as unknown[])
+    .filter(
+      (p): p is [number, number] =>
+        Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number'
+    )
+    .map(([lng, lat]) => [lat, lng] as [number, number]);
+  if (ring.length < 4) return null;
+  const [first, last] = [ring[0], ring[ring.length - 1]];
+  const closed = first[0] === last[0] && first[1] === last[1];
+  return closed ? ring.slice(0, -1) : ring;
+}
+
+/** Returns null (and the row is skipped) when the geometry is unusable. */
+export function rowToMicroMarket(row: SelectedMicroMarketRow): MicroMarket | null {
+  const polygon = geoJsonPolygonToRing(row.boundary_geojson);
+  if (!polygon || row.center_lat === null || row.center_lng === null) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    zone: row.zone as MicroMarket['zone'],
+    medianPricePerSqft: row.median_price_per_sqft,
+    bwssbCauveryPct: row.bwssb_cauvery_pct,
+    avgAqi: row.avg_aqi,
+    metroAccess: row.metro_access,
+    floodRisk: row.flood_risk,
+    scores: {
+      waterCivic: Number(row.score_water_civic),
+      commute: Number(row.score_commute),
+      socialInfra: Number(row.score_social_infra),
+      greenAqi: Number(row.score_green_aqi),
+      safety: Number(row.score_safety),
+    },
+    summary: row.summary,
+    civicNotes: row.civic_notes,
+    center: [row.center_lat, row.center_lng],
+    polygon,
   };
 }
