@@ -84,7 +84,9 @@ select lives_ok(
 
 select is(
   (select oc_status::text || '/' || water_source::text || '/' || status::text
-     from public.apartments limit 1),
+     from public.apartments
+    where user_id = '11111111-1111-1111-1111-111111111111'
+    limit 1),
   'unknown/Unknown/Watching',
   'new apartments default to OC unknown, water Unknown, stage Watching'
 );
@@ -167,14 +169,16 @@ select lives_ok(
 
 select throws_ok(
   $$ insert into public.site_visit_logs (apartment_id, user_id)
-     select id, '22222222-2222-2222-2222-222222222222' from public.apartments limit 1 $$,
+     select id, '22222222-2222-2222-2222-222222222222' from public.apartments
+      where user_id = '11111111-1111-1111-1111-111111111111' limit 1 $$,
   '23503', null,
   'a site visit cannot belong to a different user than its apartment'
 );
 
 select lives_ok(
   $$ insert into public.site_visit_logs (apartment_id, user_id, water_pressure_rating)
-     select id, user_id, 4 from public.apartments limit 1 $$,
+     select id, user_id, 4 from public.apartments
+      where user_id = '11111111-1111-1111-1111-111111111111' limit 1 $$,
   'a site visit for the owner''s apartment is accepted'
 );
 
