@@ -336,7 +336,9 @@ export function BengaluruMap({
 
   return (
     <div className="relative flex-1 h-full min-h-[540px] bg-slate-100 overflow-hidden">
-      <div ref={containerRef} className="w-full h-full" />
+      {/* Absolutely fill the wrapper: `h-full` resolved to 0px here because the
+          wrapper's height comes from min-height/flex, not a definite height. */}
+      <div ref={containerRef} className="absolute inset-0" />
 
       {/* Pick Location Banner */}
       {isPickingLocation && (
