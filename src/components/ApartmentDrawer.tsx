@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, X } from 'lucide-react';
 import {
   BHK_OPTIONS,
@@ -159,6 +159,24 @@ export function ApartmentDrawer({
     detectedMarketId ? markets.find((m) => m.id === detectedMarketId) ?? null : null;
   const checkingMarket = detectedMarketId === undefined;
 
+  // Dialog behaviour: Escape closes, and focus moves into the panel on open
+  // so keyboard and screen-reader users land in the form, not behind it.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => opener?.focus?.();
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose, submitting]);
+
   if (!open) return null;
 
   const maxYear = maxPossessionYear();
@@ -252,10 +270,17 @@ export function ApartmentDrawer({
 
   return (
     <div className="fixed inset-0 z-[1200] flex justify-end bg-slate-900/35 backdrop-blur-[1px]">
-      <div className="w-full max-w-md bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="apartment-drawer-title"
+        tabIndex={-1}
+        className="w-full max-w-md bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col focus:outline-none"
+      >
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 id="apartment-drawer-title" className="text-base font-semibold text-slate-900">
               {editingApartment ? 'Edit Tracked Apartment' : 'Track Ready-to-Move Apartment'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
