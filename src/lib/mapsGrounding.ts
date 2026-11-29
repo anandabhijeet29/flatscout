@@ -1,3 +1,5 @@
+import { invokeFunction } from './functions';
+
 export type GroundingCategory =
   | 'overview'
   | 'transit'
@@ -79,26 +81,15 @@ export async function fetchMapsGrounding(params: {
   }
 
   const reqPromise = (async () => {
-    const res = await fetch('/api/maps/grounding', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        locationName: params.locationName,
-        lat: params.lat,
-        lng: params.lng,
-        category: params.category,
-        customQuery: params.customQuery,
-        forceRefresh: Boolean(params.forceRefresh),
-      }),
+    // Supabase Edge Function: supabase/functions/maps-grounding
+    const payload = await invokeFunction<MapsGroundingResponse>('maps-grounding', {
+      locationName: params.locationName,
+      lat: params.lat,
+      lng: params.lng,
+      category: params.category,
+      customQuery: params.customQuery,
+      forceRefresh: Boolean(params.forceRefresh),
     });
-
-    const payload = (await res.json()) as MapsGroundingResponse & { error?: string };
-
-    if (!res.ok) {
-      throw new Error(
-        payload.error || `Failed to load Google Maps data (HTTP ${res.status}).`
-      );
-    }
 
     groundingCache.set(cacheKey, payload);
     return payload;

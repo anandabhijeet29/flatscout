@@ -1,3 +1,5 @@
+import { invokeFunction } from './functions';
+
 export type SearchIntelTopic =
   | 'latest-news'
   | 'water-civic'
@@ -63,26 +65,15 @@ export async function fetchSearchGrounding(params: {
   }
 
   const reqPromise = (async () => {
-    const res = await fetch('/api/search/grounding', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        subject: params.subject,
-        subjectType: params.subjectType,
-        microMarketName: params.microMarketName,
-        topic: params.topic,
-        customQuery: params.customQuery,
-        forceRefresh: Boolean(params.forceRefresh),
-      }),
+    // Supabase Edge Function: supabase/functions/search-grounding
+    const payload = await invokeFunction<SearchGroundingResponse>('search-grounding', {
+      subject: params.subject,
+      subjectType: params.subjectType,
+      microMarketName: params.microMarketName,
+      topic: params.topic,
+      customQuery: params.customQuery,
+      forceRefresh: Boolean(params.forceRefresh),
     });
-
-    const payload = (await res.json()) as SearchGroundingResponse & { error?: string };
-
-    if (!res.ok) {
-      throw new Error(
-        payload.error || `Failed to load Google Search intelligence (HTTP ${res.status}).`
-      );
-    }
 
     searchCache.set(cacheKey, payload);
     return payload;
