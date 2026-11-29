@@ -161,7 +161,7 @@ export function ApartmentsTableView({
           <div className="h-7 w-px bg-slate-200" />
           <div>
             <div className="text-slate-500">Cauvery Connected</div>
-            <div className="mt-0.5 text-base font-mono font-semibold text-teal-700">
+            <div className="mt-0.5 text-base font-mono font-semibold text-slate-900">
               {cauveryCount} / {rows.length}
             </div>
           </div>
