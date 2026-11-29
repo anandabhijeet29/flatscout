@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Crosshair, Layers, RotateCcw } from 'lucide-react';
 import {
@@ -176,11 +176,13 @@ export function BengaluruMap({
   const [showGroundedPois, setShowGroundedPois] = useState(true);
   const [showLayerMenu, setShowLayerMenu] = useState(false);
 
+  // Leaflet handlers are bound once, so they read the latest props via refs.
   const isPickingRef = useRef(isPickingLocation);
-  isPickingRef.current = isPickingLocation;
-
   const onPickRef = useRef(onPickLocation);
-  onPickRef.current = onPickLocation;
+  useLayoutEffect(() => {
+    isPickingRef.current = isPickingLocation;
+    onPickRef.current = onPickLocation;
+  });
 
   // Initialize Leaflet map once + observe container resize
   useEffect(() => {

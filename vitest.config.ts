@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 
-// Unit tests for pure logic. Firestore rules tests live in tests/rules and run
-// against the emulator via `npm run test:rules` (see vitest.rules.config.ts).
+// Unit tests for pure logic. Database schema, RLS and PostGIS behaviour are
+// covered by pgTAP tests in supabase/tests (`npm run db:test`).
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'supabase/functions/**/*.test.ts'],

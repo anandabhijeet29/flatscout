@@ -6,6 +6,8 @@ import {
   extractGroundedWebSources,
   extractMapPins,
   formatGeminiError,
+  isTimeoutError,
+  isTransientError,
   mapsCacheKey,
   parseMapsRequest,
   parseSearchRequest,
@@ -36,12 +38,14 @@ describe('parseMapsRequest', () => {
     [{ ...valid, lng: 'abc' }, 'Coordinates must fall within Bengaluru metro bounds.'],
     [{ ...valid, category: 'custom', customQuery: 'hi' }, 'Please enter a question of at least 3 characters.'],
   ])('rejects %j with 400', (body, message) => {
-    expect(() => parseMapsRequest(body)).toThrow(message);
+    let thrown: unknown;
     try {
       parseMapsRequest(body);
     } catch (e) {
-      expect((e as RequestError).status).toBe(400);
+      thrown = e;
     }
+    expect(thrown).toBeInstanceOf(RequestError);
+    expect(thrown).toMatchObject({ status: 400, message });
   });
 
   it('treats a missing body as invalid rather than crashing', () => {
@@ -192,6 +196,24 @@ describe('grounding metadata extraction', () => {
     ]);
   });
 
+  it('strips the " - Google Maps" suffix from place titles', () => {
+    const chunk = (title: string, cid: number) => ({ maps: { uri: `https://maps.google.com/?cid=${cid}`, title } });
+    const response = {
+      candidates: [
+        {
+          groundingMetadata: {
+            groundingChunks: [chunk('Svastha Hospital - Google Maps', 1), chunk(' - Google Maps', 2), chunk('Google Maps Cafe', 3)],
+          },
+        },
+      ],
+    };
+    expect(extractGroundedPlaces(response).map((p) => p.title)).toEqual([
+      'Svastha Hospital',
+      'View on Google Maps',
+      'Google Maps Cafe',
+    ]);
+  });
+
   it('copes with an empty or malformed response', () => {
     expect(extractGroundedPlaces(undefined)).toEqual([]);
     expect(extractGroundedWebSources({})).toEqual({ sources: [], searchQueries: [] });
@@ -215,5 +237,27 @@ describe('formatGeminiError', () => {
 
   it('falls back to 500 with the raw message', () => {
     expect(formatGeminiError(new Error('boom'), 'x')).toEqual({ status: 500, message: 'boom' });
+  });
+
+  it('turns our own time limit into a 504 with a retry hint', () => {
+    const timeout = new DOMException('signal timed out', 'TimeoutError');
+    expect(isTimeoutError(timeout)).toBe(true);
+    expect(isTimeoutError(new Error('boom'))).toBe(false);
+    expect(formatGeminiError(timeout, 'live Search grounding')).toEqual({
+      status: 504,
+      message: 'Gemini took too long to answer for live Search grounding. Try again in a minute.',
+    });
+  });
+
+  it('turns model overload (503 UNAVAILABLE) into a 503 instead of leaking the raw error', () => {
+    const overloaded = Object.assign(
+      new Error('{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}'),
+      { status: 503 }
+    );
+    expect(isTransientError(overloaded)).toBe(true);
+    expect(formatGeminiError(overloaded, 'live Maps grounding')).toEqual({
+      status: 503,
+      message: 'Gemini is overloaded right now, so live Maps grounding is unavailable. Try again in a minute.',
+    });
   });
 });

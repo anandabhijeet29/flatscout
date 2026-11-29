@@ -6,7 +6,7 @@ export const MIN_POSSESSION_YEAR = 1995;
 /**
  * Latest possession year accepted. Ready-to-move flats are handed over in the
  * past; one year of headroom allows near-complete projects. Derived from the
- * clock so it never goes stale (firestore.rules uses `request.time.year() + 1`).
+ * clock so it never goes stale (the apartments_validate trigger uses `now() + 1 year`).
  */
 export function maxPossessionYear(now: Date = new Date()): number {
   return now.getFullYear() + 1;
@@ -34,7 +34,7 @@ export function isHttpsUrl(value: string): boolean {
 }
 
 /**
- * Mirrors the OC invariants in firestore.rules. Returns an error message, or
+ * Mirrors the OC CHECK constraints on public.apartments. Returns an error message, or
  * null when the combination is valid.
  */
 export function validateOc(

@@ -274,7 +274,8 @@ export function extractGroundedPlaces(response: unknown): GroundedPlaceLink[] {
       .map((s) => ({ text: (s.content || s.text || '').trim(), uri: s.reviewUri || s.uri }))
       .filter((s) => s.text.length > 0);
     places.push({
-      title: (maps.title || 'View on Google Maps').trim(),
+      // Maps grounding titles often arrive as "Name - Google Maps".
+      title: (maps.title || '').replace(/\s+[-–]\s+Google Maps\s*$/i, '').trim() || 'View on Google Maps',
       uri: maps.uri,
       placeId: maps.placeId,
       reviewSnippets,
@@ -342,9 +343,21 @@ export function isTransientError(err: unknown): boolean {
   return status === 503 || status === 500 || msg.includes('UNAVAILABLE');
 }
 
+/** True when a call was cut off by our own time limit (AbortSignal.timeout). */
+export function isTimeoutError(err: unknown): boolean {
+  const name = (err as { name?: string })?.name;
+  return name === 'TimeoutError' || name === 'AbortError';
+}
+
 /** Maps a Gemini SDK error to an HTTP status and a message safe to show users. */
 export function formatGeminiError(err: unknown, contextLabel: string): { status: number; message: string } {
   if (err instanceof RequestError) return { status: err.status, message: err.message };
+  if (isTimeoutError(err)) {
+    return { status: 504, message: `Gemini took too long to answer for ${contextLabel}. Try again in a minute.` };
+  }
+  if (isTransientError(err)) {
+    return { status: 503, message: `Gemini is overloaded right now, so ${contextLabel} is unavailable. Try again in a minute.` };
+  }
 
   const rawMessage = err instanceof Error ? err.message : `Unable to fetch ${contextLabel} right now.`;
   const quota = `Gemini API quota limit reached for ${contextLabel}. Try again later, or use a billing-enabled GEMINI_API_KEY.`;

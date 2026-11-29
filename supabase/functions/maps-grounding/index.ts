@@ -50,7 +50,9 @@ Deno.serve(async (req) => {
     return json(payload);
   } catch (err) {
     const { status, message } = formatGeminiError(err, 'live Maps grounding');
+    // Server-side only: Google's raw error names the model and quota metric.
     if (status >= 500) console.error('maps-grounding error:', err);
+    else if (status === 429 || status === 403) console.warn(`maps-grounding ${status}:`, String(err));
     return json({ error: message }, status);
   }
 });
