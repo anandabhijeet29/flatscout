@@ -9,6 +9,7 @@ import {
   WEIGHT_PRESETS,
 } from '../data/bengaluruData';
 import { useMicroMarkets } from '../lib/markets';
+import { isSupabaseConfigured } from '../lib/supabase';
 import {
   LivabilityWeights,
   MicroMarketNote,
@@ -165,11 +166,11 @@ export function MicroMarketsView({
                 {saving ? 'Saving...' : 'Save Profile'}
               </button>
             </div>
-          ) : (
+          ) : isSupabaseConfigured ? (
             <p className="pt-3 border-t border-slate-200 text-xs text-slate-500">
-              Sign in with Google from the workspace bar to persist custom weight profiles across sessions.
+              Sign in with an email link (top right) to save weight profiles across sessions.
             </p>
-          )}
+          ) : null}
         </section>
 
         {/* Ranked Scorecard Table */}
