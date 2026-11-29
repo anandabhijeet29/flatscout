@@ -156,7 +156,7 @@ export function SearchIntelSection({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Latest Bengaluru news, Metro &amp; civic updates for {subject}
           {formattedUpdated ? (
             <span className="font-mono tabular-nums text-slate-500">
@@ -188,7 +188,7 @@ export function SearchIntelSection({
             key={t.id}
             type="button"
             onClick={() => handleTopicClick(t.id)}
-            className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
               topic === t.id
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -247,7 +247,7 @@ export function SearchIntelSection({
                 true
               )
             }
-            className="text-[11px] font-semibold text-amber-950 underline hover:no-underline"
+            className="text-xs font-semibold text-amber-950 underline hover:no-underline"
           >
             Try again
           </button>
@@ -277,7 +277,7 @@ export function SearchIntelSection({
 
           {data.sources.length > 0 && (
             <div className="pt-2 border-t border-slate-100 space-y-1.5">
-              <div className="text-[11px] font-semibold text-slate-700">
+              <div className="text-xs font-semibold text-slate-700">
                 Web Sources ({data.sources.length})
               </div>
               <ul className="divide-y divide-slate-100">
@@ -294,7 +294,7 @@ export function SearchIntelSection({
                       <ExternalLink className="w-3 h-3 mt-0.5 text-slate-400 shrink-0" />
                     </a>
                     {src.domain && (
-                      <div className="pl-4.5 text-[10px] font-mono text-slate-500">
+                      <div className="pl-4.5 text-xs font-mono text-slate-500">
                         {src.domain}
                       </div>
                     )}

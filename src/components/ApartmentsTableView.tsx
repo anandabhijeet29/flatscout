@@ -294,7 +294,7 @@ export function ApartmentsTableView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                   <th className="py-2.5 pl-5 pr-3">Society &amp; Builder</th>
                   <th className="py-2.5 px-3">Micro-Market</th>
                   <th className="py-2.5 px-3">Config &amp; Water</th>
@@ -354,7 +354,7 @@ export function ApartmentsTableView({
                         <div className="font-semibold text-slate-900">
                           {apt.name}
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {apt.builder}
                           <span aria-hidden="true"> · </span>
                           {ocLabel(apt.ocStatus, apt.ocCheckedOn).label}
@@ -362,7 +362,7 @@ export function ApartmentsTableView({
                       </td>
                       <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
                         <div>{market?.name ?? 'Outside covered markets'}</div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {market?.zone}
                         </div>
                       </td>
@@ -370,7 +370,7 @@ export function ApartmentsTableView({
                         <div>
                           {apt.bhk} · {apt.sqft.toLocaleString('en-IN')} sq ft
                         </div>
-                        <div className="text-[11px] text-slate-500">
+                        <div className="text-xs text-slate-500">
                           {apt.waterSource}
                         </div>
                       </td>
@@ -389,10 +389,10 @@ export function ApartmentsTableView({
                             <span className={`font-mono font-semibold tabular-nums ${band.textClass}`}>
                               {livability.toFixed(1)}
                             </span>
-                            <span className="text-[11px] text-slate-500"> · {band.label}</span>
+                            <span className="text-xs text-slate-500"> · {band.label}</span>
                           </>
                         ) : (
-                          <span className="text-[11px] text-slate-500">Not scored</span>
+                          <span className="text-xs text-slate-500">Not scored</span>
                         )}
                       </td>
                       <td className="py-3 px-3 text-slate-700 whitespace-nowrap">

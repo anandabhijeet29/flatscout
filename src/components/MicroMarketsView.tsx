@@ -141,7 +141,7 @@ export function MicroMarketsView({
                   }
                   className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-700"
                 />
-                <p className="text-[11px] text-slate-500 leading-snug">
+                <p className="text-xs text-slate-500 leading-snug">
                   {PILLAR_META[key].description}
                 </p>
               </div>
@@ -178,7 +178,7 @@ export function MicroMarketsView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                   <th className="py-2.5 pl-5 pr-2">Rank &amp; Micro-Market</th>
                   <th className="py-2.5 px-2.5 text-right">Composite</th>
                   <th className="py-2.5 px-2.5 text-right">Water</th>
@@ -210,7 +210,7 @@ export function MicroMarketsView({
                               <span>{market.name}</span>
                               <ArrowUpRight className="w-3 h-3 text-slate-400" />
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-xs text-slate-500">
                               {market.zone} · AQI {market.avgAqi} · {unitCount}{' '}
                               {unitCount === 1 ? 'unit' : 'units'}
                               {note?.verdict ? ` · ${note.verdict}` : ''}
@@ -222,7 +222,7 @@ export function MicroMarketsView({
                         <span className={`font-mono font-semibold tabular-nums ${band.textClass}`}>
                           {composite.toFixed(1)}
                         </span>
-                        <div className="text-[10px] text-slate-500">{band.label}</div>
+                        <div className="text-xs text-slate-500">{band.label}</div>
                       </td>
                       <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
                         {market.scores.waterCivic.toFixed(1)}

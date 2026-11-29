@@ -148,7 +148,7 @@ export function MapsGroundingSection({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Verified nearby landmarks plotted on map around {locationName}
         </p>
         <button
@@ -175,7 +175,7 @@ export function MapsGroundingSection({
             key={c.id}
             type="button"
             onClick={() => handleCategoryClick(c.id)}
-            className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
               category === c.id
                 ? 'bg-white text-slate-900 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
@@ -230,7 +230,7 @@ export function MapsGroundingSection({
                 true
               )
             }
-            className="text-[11px] font-semibold text-amber-950 underline hover:no-underline"
+            className="text-xs font-semibold text-amber-950 underline hover:no-underline"
           >
             Try again
           </button>
@@ -257,7 +257,7 @@ export function MapsGroundingSection({
       {!loading && !error && data && (
         <div className="space-y-3">
           {data.mapPins.length > 0 && (
-            <div className="text-[11px] font-medium text-teal-800">
+            <div className="text-xs font-medium text-teal-800">
               {data.mapPins.length} verified nearby{' '}
               {data.mapPins.length === 1 ? 'landmark' : 'landmarks'} plotted on map
             </div>
@@ -267,7 +267,7 @@ export function MapsGroundingSection({
 
           {data.places.length > 0 && (
             <div className="pt-2 border-t border-slate-100 space-y-2">
-              <div className="text-[11px] font-semibold text-slate-700">
+              <div className="text-xs font-semibold text-slate-700">
                 Google Maps Sources ({data.places.length})
               </div>
               <ul className="divide-y divide-slate-100">
@@ -288,7 +288,7 @@ export function MapsGroundingSection({
                         {place.reviewSnippets.slice(0, 2).map((rev, rIdx) => (
                           <div
                             key={rIdx}
-                            className="text-[11px] text-slate-500 leading-snug"
+                            className="text-xs text-slate-500 leading-snug"
                           >
                             &ldquo;{rev.text}&rdquo;
                             {rev.uri && (

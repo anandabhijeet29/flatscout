@@ -421,10 +421,10 @@ export function BengaluruMap({
       const tooltipHtml = `
         <div style="min-width:170px">
           <div style="font-weight:600;font-size:12px;margin-bottom:2px">${escapeHtml(market.name)}</div>
-          <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#cbd5e1">
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#cbd5e1">
             ${escapeHtml(activeLabel)}: <strong style="color:#ffffff">${score.toFixed(1)} / 10</strong> (${band.label})
           </div>
-          <div style="font-size:11px;color:#94a3b8;margin-top:2px">
+          <div style="font-size:12px;color:#94a3b8;margin-top:2px">
             Cauvery ${market.bwssbCauveryPct}% · AQI ${market.avgAqi} · ₹${market.medianPricePerSqft.toLocaleString('en-IN')}/sqft
           </div>
         </div>
@@ -467,10 +467,10 @@ export function BengaluruMap({
       const shortName = market.name.split(' (')[0].split(' /')[0];
       const labelIcon = L.divIcon({
         className: 'flatscout-zone-label',
-        iconSize: [128, 30],
-        iconAnchor: [64, 15],
+        iconSize: [200, 30],
+        iconAnchor: [100, 15],
         html: `
-          <div style="
+          <div style="display:flex;justify-content:center;align-items:center;height:30px;pointer-events:none"><div style="
             display:inline-flex;
             align-items:center;
             gap:5px;
@@ -484,17 +484,17 @@ export function BengaluruMap({
           ">
             <span style="
               font-family:'Plus Jakarta Sans',sans-serif;
-              font-size:10px;
+              font-size:12px;
               font-weight:700;
               color:#0f172a;
             ">${escapeHtml(shortName)}</span>
             <span style="
               font-family:'IBM Plex Mono',monospace;
-              font-size:10px;
+              font-size:12px;
               font-weight:600;
               color:${band.hex};
             ">${score.toFixed(1)}</span>
-          </div>
+          </div></div>
         `,
       });
 
@@ -549,7 +549,7 @@ export function BengaluruMap({
 
       marker.bindTooltip(
         `<div style="font-weight:600;font-size:12px">${escapeHtml(pin.name)}</div>
-         <div style="font-size:11px;color:#cbd5e1">${escapeHtml(style.label)}${pin.detail ? ` · ${escapeHtml(pin.detail.slice(0, 90))}` : ''}</div>`,
+         <div style="font-size:12px;color:#cbd5e1">${escapeHtml(style.label)}${pin.detail ? ` · ${escapeHtml(pin.detail.slice(0, 90))}` : ''}</div>`,
         {
           direction: 'top',
           offset: [0, -10],
@@ -564,7 +564,7 @@ export function BengaluruMap({
       marker.bindPopup(
         `<div style="max-width:220px;font-family:'DM Sans',sans-serif">
            <div style="font-weight:700;font-size:12px;color:#0f172a">${escapeHtml(pin.name)}</div>
-           <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.4">${escapeHtml(pin.detail || style.label)}</div>
+           <div style="font-size:12px;color:#475569;margin-top:3px;line-height:1.4">${escapeHtml(pin.detail || style.label)}</div>
            ${safeLink}
          </div>`
       );
@@ -621,8 +621,8 @@ export function BengaluruMap({
           })
         : L.divIcon({
         className: 'flatscout-apt-pin',
-        iconSize: [74, 28],
-        iconAnchor: [37, 14],
+        iconSize: [84, 28],
+        iconAnchor: [42, 14],
         html: `
           <div style="
             display:inline-flex;
@@ -635,7 +635,7 @@ export function BengaluruMap({
             color:${textColor};
             border:${isSelected ? '2px' : '1.5px'} solid ${borderColor};
             font-family:'IBM Plex Mono',monospace;
-            font-size:11px;
+            font-size:12px;
             font-weight:600;
             white-space:nowrap;
             box-shadow:${isSelected ? '0 4px 12px rgba(15,23,42,0.32)' : '0 2px 6px rgba(15,23,42,0.16)'};
@@ -654,7 +654,7 @@ export function BengaluruMap({
 
       marker.bindTooltip(
         `<div style="font-weight:600;font-size:12px">${escapeHtml(apt.name)}</div>
-         <div style="font-size:11px;color:#cbd5e1">${priceLabel} · ${escapeHtml(apt.bhk)} · ${apt.sqft.toLocaleString('en-IN')} sq ft · ${escapeHtml(apt.status)}</div>`,
+         <div style="font-size:12px;color:#cbd5e1">${priceLabel} · ${escapeHtml(apt.bhk)} · ${apt.sqft.toLocaleString('en-IN')} sq ft · ${escapeHtml(apt.status)}</div>`,
         {
           direction: 'top',
           offset: [0, -10],
@@ -790,7 +790,7 @@ export function BengaluruMap({
                       key={style}
                       type="button"
                       onClick={() => setBasemap(style)}
-                      className={`py-1 text-[11px] font-medium rounded transition-colors ${
+                      className={`py-1 text-xs font-medium rounded transition-colors ${
                         basemap === style
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -841,18 +841,18 @@ export function BengaluruMap({
       <div className="absolute bottom-5 left-4 z-[400] flex items-end gap-2 max-w-[calc(100%-5rem)]">
         <div className="bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg px-3.5 py-2.5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-1.5">
-            <span className="text-[11px] font-semibold text-slate-800">
+            <span className="text-xs font-semibold text-slate-800">
               {layerMode === 'composite'
                 ? 'Weighted Livability (0–10)'
                 : `${PILLAR_META[layerMode].label} (0–10)`}
             </span>
             {showGroundedPois && groundedPins.length > 0 && groundedSourceLabel && (
-              <span className="text-[10px] font-medium text-teal-800">
+              <span className="text-xs font-medium text-teal-800">
                 {groundedPins.length} Google Maps pins · {groundedSourceLabel}
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-slate-600 tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-slate-600 tabular-nums">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700/75 border border-emerald-700" />
               <span>8.2+ High</span>

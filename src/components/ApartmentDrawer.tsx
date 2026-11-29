@@ -380,7 +380,7 @@ export function ApartmentDrawer({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="apt-lat" className="block text-[11px] text-slate-500 mb-1">
+                  <label htmlFor="apt-lat" className="block text-xs text-slate-500 mb-1">
                     Latitude
                   </label>
                   <input
@@ -394,7 +394,7 @@ export function ApartmentDrawer({
                   />
                 </div>
                 <div>
-                  <label htmlFor="apt-lng" className="block text-[11px] text-slate-500 mb-1">
+                  <label htmlFor="apt-lng" className="block text-xs text-slate-500 mb-1">
                     Longitude
                   </label>
                   <input
@@ -409,14 +409,14 @@ export function ApartmentDrawer({
                 </div>
               </div>
               {checkingMarket ? (
-                <p className="text-[11px] text-slate-500">Checking which micro-market this is in…</p>
+                <p className="text-xs text-slate-500">Checking which micro-market this is in…</p>
               ) : detectedMarket ? (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Inside <span className="font-medium text-slate-700">{detectedMarket.name}</span>.
                   The micro-market follows the pin.
                 </p>
               ) : (
-                <p className="text-[11px] text-amber-800">
+                <p className="text-xs text-amber-800">
                   This point is outside every covered micro-market. It will be saved as
                   unmapped and won't get a livability score.
                 </p>
@@ -566,7 +566,7 @@ export function ApartmentDrawer({
               {ocStatus !== 'unknown' && (
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="apt-oc-date" className="block text-[11px] text-slate-500 mb-1">
+                    <label htmlFor="apt-oc-date" className="block text-xs text-slate-500 mb-1">
                       Checked on
                     </label>
                     <input
@@ -579,7 +579,7 @@ export function ApartmentDrawer({
                     />
                   </div>
                   <div className="col-span-2">
-                    <label htmlFor="apt-oc-url" className="block text-[11px] text-slate-500 mb-1">
+                    <label htmlFor="apt-oc-url" className="block text-xs text-slate-500 mb-1">
                       Evidence link {ocStatus === 'received' ? '(required)' : '(optional)'}
                     </label>
                     <input
@@ -595,7 +595,7 @@ export function ApartmentDrawer({
                   </div>
                 </div>
               )}
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Khata type is checked separately; this records OC only.
               </p>
             </fieldset>
