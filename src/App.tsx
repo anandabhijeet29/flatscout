@@ -343,7 +343,7 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen md:h-dvh flex flex-col bg-slate-50 text-slate-900">
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="h-14 px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0 z-30">
         {/* Zone 1: Single-line wordmark */}
@@ -479,7 +479,7 @@ export default function App() {
       {/* Active Workspace Viewport */}
       <main className="flex-1 flex flex-col min-h-0">
         {activeView === 'map' && (
-          <div className="flex-1 flex flex-col md:flex-row md:h-[calc(100vh-92px)]">
+          <div className="flex-1 flex flex-col md:flex-row md:min-h-0">
             <BengaluruMap
               apartments={apartments}
               groundedPins={groundedPins}
