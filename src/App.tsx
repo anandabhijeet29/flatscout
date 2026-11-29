@@ -7,11 +7,7 @@ import { BengaluruMap } from './components/BengaluruMap';
 import { InspectorPanel } from './components/InspectorPanel';
 import { MicroMarketsView } from './components/MicroMarketsView';
 import { SchemaWorkbenchView } from './components/SchemaWorkbenchView';
-import {
-  BENGALURU_MICRO_MARKETS,
-  DEFAULT_WEIGHTS,
-  STARTER_APARTMENTS,
-} from './data/bengaluruData';
+import { DEFAULT_WEIGHTS, STARTER_APARTMENTS } from './data/bengaluruData';
 import { GroundedMapPin } from './lib/mapsGrounding';
 import {
   createApartment,
@@ -28,6 +24,7 @@ import {
   updateApartment,
   updateApartmentStatusAndNotes,
 } from './lib/data';
+import { useMicroMarkets } from './lib/markets';
 import { isSupabaseConfigured } from './lib/supabase';
 import {
   ApartmentFormInput,
@@ -48,6 +45,7 @@ function buildLocalStarterApartments(): TrackedApartment[] {
 }
 
 export default function App() {
+  const markets = useMicroMarkets();
   const [activeView, setActiveView] = useState<WorkspaceView>('map');
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -154,8 +152,8 @@ export default function App() {
   }, [authReady, userId]);
 
   const selectedMarket = useMemo(
-    () => BENGALURU_MICRO_MARKETS.find((m) => m.id === selectedMarketId) ?? null,
-    [selectedMarketId]
+    () => markets.find((m) => m.id === selectedMarketId) ?? null,
+    [markets, selectedMarketId]
   );
 
   const selectedApartment = useMemo(
@@ -403,7 +401,7 @@ export default function App() {
         <div className="flex items-center gap-2 tabular-nums">
           <span className="font-medium text-slate-800">Bengaluru Metro</span>
           <span aria-hidden="true">·</span>
-          <span>10 Micro-Markets</span>
+          <span>{markets.length} Micro-Markets</span>
           <span aria-hidden="true">·</span>
           <span>{apartments.length} Ready-to-Move Units</span>
         </div>

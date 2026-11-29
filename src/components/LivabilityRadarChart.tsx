@@ -9,13 +9,13 @@ import {
   Tooltip,
 } from 'recharts';
 import {
-  BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
   getScoreBand,
   PILLAR_KEYS,
   PILLAR_META,
 } from '../data/bengaluruData';
-import { LivabilityWeights, MicroMarket } from '../types/flatscout';
+import { useMicroMarkets } from '../lib/markets';
+import { LivabilityScores, LivabilityWeights, MicroMarket } from '../types/flatscout';
 
 interface LivabilityRadarChartProps {
   market: MicroMarket;
@@ -30,17 +30,14 @@ interface RadarDatum {
   weight: number;
 }
 
-const CITY_AVERAGE_SCORES = PILLAR_KEYS.reduce(
-  (acc, key) => {
-    const sum = BENGALURU_MICRO_MARKETS.reduce(
-      (total, market) => total + market.scores[key],
-      0
-    );
-    acc[key] = Math.round((sum / BENGALURU_MICRO_MARKETS.length) * 10) / 10;
+/** Mean of each pillar across all markets, rounded to one decimal. */
+function cityAverageScores(markets: MicroMarket[]): LivabilityScores {
+  return PILLAR_KEYS.reduce((acc, key) => {
+    const sum = markets.reduce((total, m) => total + m.scores[key], 0);
+    acc[key] = markets.length ? Math.round((sum / markets.length) * 10) / 10 : 0;
     return acc;
-  },
-  {} as Record<(typeof PILLAR_KEYS)[number], number>
-);
+  }, {} as LivabilityScores);
+}
 
 export function LivabilityRadarChart({
   market,
@@ -48,6 +45,8 @@ export function LivabilityRadarChart({
 }: LivabilityRadarChartProps) {
   const composite = computeCompositeScore(market.scores, weights);
   const band = getScoreBand(composite);
+  const markets = useMicroMarkets();
+  const cityAverage = useMemo(() => cityAverageScores(markets), [markets]);
 
   const data: RadarDatum[] = useMemo(
     () =>
@@ -55,10 +54,10 @@ export function LivabilityRadarChart({
         pillar: PILLAR_META[key].shortLabel,
         fullLabel: PILLAR_META[key].label,
         score: market.scores[key],
-        cityAvg: CITY_AVERAGE_SCORES[key],
+        cityAvg: cityAverage[key],
         weight: weights[key],
       })),
-    [market, weights]
+    [market, weights, cityAverage]
   );
 
   return (

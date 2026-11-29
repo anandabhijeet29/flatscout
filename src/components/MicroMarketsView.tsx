@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import {
-  BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
   getScoreBand,
   normalizeWeights,
@@ -9,6 +8,7 @@ import {
   PILLAR_META,
   WEIGHT_PRESETS,
 } from '../data/bengaluruData';
+import { useMicroMarkets } from '../lib/markets';
 import {
   LivabilityWeights,
   MicroMarketNote,
@@ -38,16 +38,17 @@ export function MicroMarketsView({
 }: MicroMarketsViewProps) {
   const [saving, setSaving] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
+  const markets = useMicroMarkets();
 
   const rankedMarkets = useMemo(() => {
-    return [...BENGALURU_MICRO_MARKETS]
+    return [...markets]
       .map((market) => ({
         market,
         composite: computeCompositeScore(market.scores, weights),
         unitCount: apartments.filter((a) => a.microMarketId === market.id).length,
       }))
       .sort((a, b) => b.composite - a.composite);
-  }, [apartments, weights]);
+  }, [markets, apartments, weights]);
 
   const handleSave = async () => {
     if (!onSaveWeights) return;

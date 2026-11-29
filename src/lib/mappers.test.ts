@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { BENGALURU_MICRO_MARKETS } from '../data/bengaluruData';
 import { ApartmentFormInput } from '../types/flatscout';
 import { UNMAPPED_MARKET_ID } from './domain';
 import {
   apartmentToWrite,
+  geoJsonPolygonToRing,
   rowToApartment,
   rowToMarketNote,
+  rowToMicroMarket,
   rowToWeights,
   SelectedApartmentRow,
+  SelectedMicroMarketRow,
   weightsToWrite,
 } from './mappers';
 
@@ -145,5 +149,56 @@ describe('rowToMarketNote', () => {
       note: 'tankers in April',
       updatedAt: '2026-11-29T00:00:00+00:00',
     });
+  });
+});
+
+describe('micro-market mapping', () => {
+  /** Builds the GeoJSON PostGIS returns: [lng, lat] pairs, ring closed. */
+  const toGeoJson = (polygon: [number, number][]) => ({
+    type: 'Polygon',
+    coordinates: [[...polygon, polygon[0]].map(([lat, lng]) => [lng, lat])],
+  });
+
+  it('round-trips every bundled polygon through PostGIS-style GeoJSON', () => {
+    for (const m of BENGALURU_MICRO_MARKETS) {
+      expect(geoJsonPolygonToRing(toGeoJson(m.polygon)), m.id).toEqual(m.polygon);
+    }
+  });
+
+  it('rejects anything that is not a usable polygon', () => {
+    expect(geoJsonPolygonToRing(null)).toBeNull();
+    expect(geoJsonPolygonToRing({ type: 'Point', coordinates: [77, 12] })).toBeNull();
+    expect(geoJsonPolygonToRing({ type: 'Polygon', coordinates: [[[77, 12], [77.1, 12]]] })).toBeNull();
+  });
+
+  const whitefield = BENGALURU_MICRO_MARKETS.find((m) => m.id === 'whitefield')!;
+  const row: SelectedMicroMarketRow = {
+    id: whitefield.id,
+    name: whitefield.name,
+    zone: whitefield.zone,
+    center_lat: whitefield.center[0],
+    center_lng: whitefield.center[1],
+    boundary_geojson: toGeoJson(whitefield.polygon),
+    median_price_per_sqft: whitefield.medianPricePerSqft,
+    bwssb_cauvery_pct: whitefield.bwssbCauveryPct,
+    avg_aqi: whitefield.avgAqi,
+    metro_access: whitefield.metroAccess,
+    flood_risk: whitefield.floodRisk,
+    score_water_civic: whitefield.scores.waterCivic,
+    score_commute: whitefield.scores.commute,
+    score_social_infra: whitefield.scores.socialInfra,
+    score_green_aqi: whitefield.scores.greenAqi,
+    score_safety: whitefield.scores.safety,
+    summary: whitefield.summary,
+    civic_notes: whitefield.civicNotes,
+  };
+
+  it('maps a database row to the same shape as the bundled market', () => {
+    expect(rowToMicroMarket(row)).toEqual(whitefield);
+  });
+
+  it('skips rows without usable geometry', () => {
+    expect(rowToMicroMarket({ ...row, center_lat: null })).toBeNull();
+    expect(rowToMicroMarket({ ...row, boundary_geojson: null })).toBeNull();
   });
 });

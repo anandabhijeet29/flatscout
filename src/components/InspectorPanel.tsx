@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ocLabel } from '../lib/domain';
+import { useMicroMarkets } from '../lib/markets';
 import {
   ArrowUpRight,
   Building2,
@@ -12,7 +13,6 @@ import { MapsGroundingSection } from './MapsGroundingSection';
 import { SearchIntelSection } from './SearchIntelSection';
 import { GroundedMapPin } from '../lib/mapsGrounding';
 import {
-  BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
   formatPricePerSqft,
   getScoreBand,
@@ -75,6 +75,7 @@ export function InspectorPanel({
   onGroundedPinsChange,
   isSignedIn,
 }: InspectorPanelProps) {
+  const markets = useMicroMarkets();
   const [showWeightTuner, setShowWeightTuner] = useState(false);
   const [liveIntelTab, setLiveIntelTab] = useState<'search' | 'maps'>('search');
 
@@ -134,7 +135,7 @@ export function InspectorPanel({
   };
 
   const parentMarket = selectedApartment
-    ? BENGALURU_MICRO_MARKETS.find((m) => m.id === selectedApartment.microMarketId) || null
+    ? markets.find((m) => m.id === selectedApartment.microMarketId) || null
     : selectedMarket;
 
   return (
@@ -723,7 +724,7 @@ export function InspectorPanel({
             </div>
 
             <div className="divide-y divide-slate-100 border-t border-b border-slate-200">
-              {[...BENGALURU_MICRO_MARKETS]
+              {[...markets]
                 .sort(
                   (a, b) =>
                     computeCompositeScore(b.scores, weights) -

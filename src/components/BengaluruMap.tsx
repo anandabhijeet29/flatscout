@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { Crosshair, Layers, RotateCcw } from 'lucide-react';
 import {
-  BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
   getScoreBand,
   PILLAR_KEYS,
   PILLAR_META,
 } from '../data/bengaluruData';
+import { useMicroMarkets } from '../lib/markets';
 import { GroundedMapPin, GroundingCategory } from '../lib/mapsGrounding';
 import {
   LivabilityWeights,
@@ -159,6 +159,7 @@ export function BengaluruMap({
   onPickLocation,
   onCancelPickLocation,
 }: BengaluruMapProps) {
+  const markets = useMicroMarkets();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
@@ -339,7 +340,7 @@ export function BengaluruMap({
         ? 'Composite Livability'
         : PILLAR_META[layerMode].shortLabel;
 
-    BENGALURU_MICRO_MARKETS.forEach((market) => {
+    markets.forEach((market) => {
       const score = getMarketScoreForMode(market, layerMode, weights);
       const band = getScoreBand(score);
       const isSelected = market.id === selectedMarketId;
@@ -439,7 +440,7 @@ export function BengaluruMap({
         zIndexOffset: -50,
       }).addTo(group);
     });
-  }, [showZones, layerMode, weights, selectedMarketId, onSelectMarket]);
+  }, [markets, showZones, layerMode, weights, selectedMarketId, onSelectMarket]);
 
   // Render Live Grounded Google Maps POIs on the map
   useEffect(() => {
@@ -609,14 +610,14 @@ export function BengaluruMap({
     }
 
     if (selectedMarketId) {
-      const market = BENGALURU_MICRO_MARKETS.find((m) => m.id === selectedMarketId);
+      const market = markets.find((m) => m.id === selectedMarketId);
       if (market) {
         map.flyTo(market.center, Math.max(map.getZoom(), 12), {
           duration: 0.45,
         });
       }
     }
-  }, [selectedApartmentId, selectedMarketId, apartments, isPickingLocation]);
+  }, [markets, selectedApartmentId, selectedMarketId, apartments, isPickingLocation]);
 
   const handleResetView = () => {
     mapRef.current?.flyTo(BENGALURU_CENTER, DEFAULT_ZOOM, { duration: 0.4 });

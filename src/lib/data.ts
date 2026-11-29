@@ -5,6 +5,7 @@ import {
   ApartmentStatus,
   LivabilityWeights,
   MarketVerdict,
+  MicroMarket,
   MicroMarketNote,
   TrackedApartment,
 } from '../types/flatscout';
@@ -12,8 +13,10 @@ import { describeDataError } from './domain';
 import {
   APARTMENT_COLUMNS,
   apartmentToWrite,
+  MICRO_MARKET_COLUMNS,
   rowToApartment,
   rowToMarketNote,
+  rowToMicroMarket,
   rowToWeights,
   weightsToWrite,
 } from './mappers';
@@ -74,6 +77,31 @@ function subscribe<T>(
     active = false;
     listeners[topic].delete(reload);
   };
+}
+
+// ---------------------------------------------------------------------------
+// Micro-markets (public reference data, readable signed in or out)
+// ---------------------------------------------------------------------------
+
+/** Loads every micro-market, sorted by name. Rows with bad geometry are skipped. */
+export async function loadMicroMarkets(): Promise<MicroMarket[]> {
+  const { data, error } = await client()
+    .from('micro_markets')
+    .select(MICRO_MARKET_COLUMNS)
+    .order('name');
+  if (error) fail(error, 'load micro-markets');
+  return (data ?? []).map(rowToMicroMarket).filter((m): m is MicroMarket => m !== null);
+}
+
+/**
+ * Which micro-market contains this point, according to PostGIS (the same
+ * ST_Covers check the database uses when saving). Null outside coverage.
+ */
+export async function microMarketAt(lat: number, lng: number): Promise<string | null> {
+  const { data, error } = await client().rpc('micro_market_at', { p_lat: lat, p_lng: lng });
+  if (error) fail(error, 'look up the micro-market');
+  // Generated types say `string`, but the function returns null outside coverage.
+  return (data as string | null) ?? null;
 }
 
 // ---------------------------------------------------------------------------
