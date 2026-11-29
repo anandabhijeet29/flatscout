@@ -85,8 +85,6 @@ export interface TrackedApartment {
   waterSource: WaterSourceOption;
   status: ApartmentStatus;
   notes: string;
-  /** True when the stored doc still has the legacy boolean OC field */
-  legacyOcField?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

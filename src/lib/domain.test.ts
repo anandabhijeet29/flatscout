@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  describeFirestoreError,
+  describeDataError,
   isHttpsUrl,
   maxPossessionYear,
   ocLabel,
@@ -57,13 +57,19 @@ describe('maxPossessionYear', () => {
   });
 });
 
-describe('describeFirestoreError', () => {
-  it('produces a readable message with no account details', () => {
-    const err = Object.assign(new Error('Missing or insufficient permissions.'), {
-      code: 'permission-denied',
-    });
-    const msg = describeFirestoreError(err, 'update', 'users/u1/apartments/a1');
-    expect(msg).toBe('Could not update (users/u1/apartments/a1): permission denied');
-    expect(msg).not.toMatch(/@|email|providerInfo/);
+describe('describeDataError', () => {
+  it('explains known Postgres codes and carries no account details', () => {
+    const err = { code: '42501', message: 'new row violates row-level security policy' };
+    const msg = describeDataError(err, 'save apartment');
+    expect(msg).toBe(
+      'Could not save apartment: permission denied (new row violates row-level security policy)'
+    );
+    expect(msg).not.toMatch(/@|email/);
+  });
+
+  it('falls back to the raw message for other errors', () => {
+    expect(describeDataError(new Error('network down'), 'load apartments')).toBe(
+      'Could not load apartments: network down'
+    );
   });
 });
