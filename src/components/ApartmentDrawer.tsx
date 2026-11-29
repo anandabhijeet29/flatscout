@@ -58,10 +58,10 @@ export function ApartmentDrawer({
   const [builder, setBuilder] = useState('');
   const [lat, setLat] = useState(defaultMarket.center[0].toFixed(5));
   const [lng, setLng] = useState(defaultMarket.center[1].toFixed(5));
-  const [priceCr, setPriceCr] = useState('1.85');
-  const [sqft, setSqft] = useState('1620');
+  const [priceCr, setPriceCr] = useState('');
+  const [sqft, setSqft] = useState('');
   const [bhk, setBhk] = useState<BhkOption>('3 BHK');
-  const [possessionYear, setPossessionYear] = useState('2021');
+  const [possessionYear, setPossessionYear] = useState('');
   const [reraId, setReraId] = useState('');
   const [ocStatus, setOcStatus] = useState<OcStatus>('unknown');
   const [ocEvidenceUrl, setOcEvidenceUrl] = useState('');
@@ -97,10 +97,10 @@ export function ApartmentDrawer({
       setBuilder('');
       setLat(m.center[0].toFixed(5));
       setLng(m.center[1].toFixed(5));
-      setPriceCr('1.85');
-      setSqft('1620');
+      setPriceCr('');
+      setSqft('');
       setBhk('3 BHK');
-      setPossessionYear('2021');
+      setPossessionYear('');
       setReraId('');
       setOcStatus('unknown');
       setOcEvidenceUrl('');
@@ -435,6 +435,7 @@ export function ApartmentDrawer({
                   min="0.2"
                   max="50"
                   required
+                  placeholder="e.g. 1.85"
                   value={priceCr}
                   onChange={(e) => setPriceCr(e.target.value)}
                   className="w-full h-9 px-2.5 text-sm font-mono tabular-nums text-slate-900 border border-slate-200 rounded-lg"
@@ -450,6 +451,7 @@ export function ApartmentDrawer({
                   min="300"
                   max="15000"
                   required
+                  placeholder="e.g. 1620"
                   value={sqft}
                   onChange={(e) => setSqft(e.target.value)}
                   className="w-full h-9 px-2.5 text-sm font-mono tabular-nums text-slate-900 border border-slate-200 rounded-lg"
@@ -502,6 +504,7 @@ export function ApartmentDrawer({
                   min={MIN_POSSESSION_YEAR}
                   max={maxYear}
                   required
+                  placeholder="e.g. 2019"
                   value={possessionYear}
                   onChange={(e) => setPossessionYear(e.target.value)}
                   className="w-full h-9 px-2.5 text-sm font-mono tabular-nums text-slate-900 border border-slate-200 rounded-lg"
