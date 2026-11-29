@@ -13,6 +13,7 @@ import {
   findEnclosingMicroMarket,
   STARTER_APARTMENTS,
 } from './data/bengaluruData';
+import { GroundedMapPin } from './lib/mapsGrounding';
 import {
   auth,
   createApartmentDoc,
@@ -68,6 +69,8 @@ export default function App() {
   const [layerMode, setLayerMode] = useState<MapLayerMode>('composite');
   const [selectedMarketId, setSelectedMarketId] = useState<string | null>('indiranagar');
   const [selectedApartmentId, setSelectedApartmentId] = useState<string | null>(null);
+  const [groundedPins, setGroundedPins] = useState<GroundedMapPin[]>([]);
+  const [groundedSourceLabel, setGroundedSourceLabel] = useState<string | null>(null);
 
   // Add / Edit Apartment Drawer & Map Picking state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -217,6 +220,14 @@ export default function App() {
       return prev;
     });
   }, []);
+
+  const handleGroundedPinsChange = useCallback(
+    (pins: GroundedMapPin[], sourceLabel: string) => {
+      setGroundedPins(pins);
+      setGroundedSourceLabel(sourceLabel);
+    },
+    []
+  );
 
   const handleOpenAddDrawer = (marketId?: string) => {
     setEditingApartment(null);
@@ -467,9 +478,11 @@ export default function App() {
       {/* Active Workspace Viewport */}
       <main className="flex-1 flex flex-col min-h-0">
         {activeView === 'map' && (
-          <div className="flex-1 flex flex-col lg:flex-row min-h-[calc(100vh-92px)] lg:h-[calc(100vh-92px)]">
+          <div className="flex-1 flex flex-col md:flex-row md:h-[calc(100vh-92px)]">
             <BengaluruMap
               apartments={apartments}
+              groundedPins={groundedPins}
+              groundedSourceLabel={groundedSourceLabel}
               weights={weights}
               layerMode={layerMode}
               onLayerModeChange={setLayerMode}
@@ -498,6 +511,7 @@ export default function App() {
               onEditApartment={handleOpenEditDrawer}
               onDeleteApartment={handleDeleteApartment}
               onOpenAddForMarket={(mId) => handleOpenAddDrawer(mId)}
+              onGroundedPinsChange={handleGroundedPinsChange}
               isSignedIn={Boolean(user)}
             />
           </div>

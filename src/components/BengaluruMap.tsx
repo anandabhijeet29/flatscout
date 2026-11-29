@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Crosshair, RotateCcw } from 'lucide-react';
+import { Crosshair, Layers, RotateCcw } from 'lucide-react';
 import {
   BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
@@ -8,6 +8,7 @@ import {
   PILLAR_KEYS,
   PILLAR_META,
 } from '../data/bengaluruData';
+import { GroundedMapPin, GroundingCategory } from '../lib/mapsGrounding';
 import {
   LivabilityWeights,
   MapLayerMode,
@@ -17,6 +18,8 @@ import {
 
 interface BengaluruMapProps {
   apartments: TrackedApartment[];
+  groundedPins: GroundedMapPin[];
+  groundedSourceLabel: string | null;
   weights: LivabilityWeights;
   layerMode: MapLayerMode;
   onLayerModeChange: (mode: MapLayerMode) => void;
@@ -30,8 +33,67 @@ interface BengaluruMapProps {
   onCancelPickLocation: () => void;
 }
 
-const BENGALURU_CENTER: [number, number] = [12.978, 77.628];
+type BasemapStyle = 'voyager' | 'light' | 'osm';
+
+const BASEMAP_TILES: Record<
+  BasemapStyle,
+  { label: string; url: string; attribution: string; subdomains?: string }
+> = {
+  voyager: {
+    label: 'Streets',
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    subdomains: 'abcd',
+  },
+  light: {
+    label: 'Minimal',
+    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    subdomains: 'abcd',
+  },
+  osm: {
+    label: 'Detailed',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors',
+  },
+};
+
+const BENGALURU_CENTER: [number, number] = [12.978, 77.632];
 const DEFAULT_ZOOM = 11;
+
+const NAMMA_METRO_PURPLE: [number, number][] = [
+  [12.9212, 77.4982],
+  [12.9467, 77.5295],
+  [12.9756, 77.5728],
+  [12.9756, 77.6066],
+  [12.9784, 77.6386],
+  [12.9908, 77.6524],
+  [12.9996, 77.6951],
+  [12.9905, 77.716],
+  [12.9896, 77.7365],
+  [12.9958, 77.7576],
+];
+
+const NAMMA_METRO_GREEN: [number, number][] = [
+  [13.0485, 77.5132],
+  [13.0235, 77.5504],
+  [13.0005, 77.5685],
+  [12.9756, 77.5728],
+  [12.9488, 77.5748],
+  [12.9296, 77.5801],
+  [12.9154, 77.5736],
+  [12.8891, 77.5529],
+];
+
+const ORR_EAST_CORRIDOR: [number, number][] = [
+  [13.0358, 77.597],
+  [13.0442, 77.6215],
+  [13.0095, 77.6845],
+  [12.9695, 77.701],
+  [12.9275, 77.6762],
+  [12.9218, 77.6645],
+  [12.9177, 77.6238],
+];
 
 function getMarketScoreForMode(
   market: MicroMarket,
@@ -52,8 +114,39 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function getPoiStyle(category: GroundingCategory): {
+  letter: string;
+  bg: string;
+  label: string;
+} {
+  switch (category) {
+    case 'transit':
+      return { letter: 'M', bg: '#6d28d9', label: 'Transit' };
+    case 'hospitals':
+      return { letter: 'H', bg: '#be123c', label: 'Hospital' };
+    case 'parks':
+      return { letter: 'P', bg: '#15803d', label: 'Park / Lake' };
+    case 'schools':
+      return { letter: 'S', bg: '#b45309', label: 'School' };
+    default:
+      return { letter: 'G', bg: '#0369a1', label: 'Google Maps' };
+  }
+}
+
+function isSafeHttpsUrl(uri?: string): boolean {
+  if (!uri) return false;
+  try {
+    const parsed = new URL(uri);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export function BengaluruMap({
   apartments,
+  groundedPins,
+  groundedSourceLabel,
   weights,
   layerMode,
   onLayerModeChange,
@@ -68,9 +161,19 @@ export function BengaluruMap({
 }: BengaluruMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const transitLayerRef = useRef<L.LayerGroup | null>(null);
   const polygonLayerRef = useRef<L.LayerGroup | null>(null);
+  const poiLayerRef = useRef<L.LayerGroup | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const pickMarkerRef = useRef<L.CircleMarker | null>(null);
+  const hasMountedSelectionRef = useRef(false);
+
+  const [basemap, setBasemap] = useState<BasemapStyle>('voyager');
+  const [showZones, setShowZones] = useState(true);
+  const [showTransit, setShowTransit] = useState(true);
+  const [showGroundedPois, setShowGroundedPois] = useState(true);
+  const [showLayerMenu, setShowLayerMenu] = useState(false);
 
   const isPickingRef = useRef(isPickingLocation);
   isPickingRef.current = isPickingLocation;
@@ -78,11 +181,12 @@ export function BengaluruMap({
   const onPickRef = useRef(onPickLocation);
   onPickRef.current = onPickLocation;
 
-  // Initialize Leaflet map once
+  // Initialize Leaflet map once + observe container resize
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
 
-    const map = L.map(containerRef.current, {
+    const map = L.map(el, {
       center: BENGALURU_CENTER,
       zoom: DEFAULT_ZOOM,
       zoomControl: false,
@@ -92,16 +196,9 @@ export function BengaluruMap({
 
     L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-    L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-      {
-        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 19,
-      }
-    ).addTo(map);
-
+    transitLayerRef.current = L.layerGroup().addTo(map);
     polygonLayerRef.current = L.layerGroup().addTo(map);
+    poiLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
 
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -115,14 +212,92 @@ export function BengaluruMap({
 
     mapRef.current = map;
 
+    const rafId = window.requestAnimationFrame(() => {
+      map.invalidateSize();
+    });
+    const timerId = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 250);
+
+    const observer = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    observer.observe(el);
+
     return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
+      tileLayerRef.current = null;
+      transitLayerRef.current = null;
       polygonLayerRef.current = null;
+      poiLayerRef.current = null;
       markerLayerRef.current = null;
       pickMarkerRef.current = null;
     };
   }, []);
+
+  // Manage active basemap tile layer with automatic OSM fallback
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+      tileLayerRef.current = null;
+    }
+
+    const spec = BASEMAP_TILES[basemap];
+    const layer = L.tileLayer(spec.url, {
+      attribution: spec.attribution,
+      ...(spec.subdomains ? { subdomains: spec.subdomains } : {}),
+      maxZoom: 19,
+    }).addTo(map);
+
+    let tileErrors = 0;
+    if (basemap !== 'osm') {
+      layer.on('tileerror', () => {
+        tileErrors += 1;
+        if (tileErrors >= 3) {
+          setBasemap('osm');
+        }
+      });
+    }
+
+    tileLayerRef.current = layer;
+  }, [basemap]);
+
+  // Render Namma Metro & ORR transit overlay
+  useEffect(() => {
+    const group = transitLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!showTransit) return;
+
+    L.polyline(ORR_EAST_CORRIDOR, {
+      color: '#475569',
+      weight: 2.5,
+      opacity: 0.65,
+      dashArray: '6 4',
+      interactive: false,
+    }).addTo(group);
+
+    L.polyline(NAMMA_METRO_PURPLE, {
+      color: '#7e22ce',
+      weight: 2.5,
+      opacity: 0.65,
+      interactive: false,
+    }).addTo(group);
+
+    L.polyline(NAMMA_METRO_GREEN, {
+      color: '#15803d',
+      weight: 2.5,
+      opacity: 0.65,
+      interactive: false,
+    }).addTo(group);
+  }, [showTransit]);
 
   // Update crosshair cursor during location picking
   useEffect(() => {
@@ -152,11 +327,12 @@ export function BengaluruMap({
     }
   }, [pickedCoords, isPickingLocation]);
 
-  // Render Micro-Market Choropleth Polygons
+  // Render Micro-Market Choropleth Polygons (translucent so real streets stay crisp)
   useEffect(() => {
     const group = polygonLayerRef.current;
     if (!group) return;
     group.clearLayers();
+    if (!showZones) return;
 
     const activeLabel =
       layerMode === 'composite'
@@ -167,13 +343,14 @@ export function BengaluruMap({
       const score = getMarketScoreForMode(market, layerMode, weights);
       const band = getScoreBand(score);
       const isSelected = market.id === selectedMarketId;
+      const baseOpacity = 0.16;
 
       const poly = L.polygon(market.polygon, {
         color: isSelected ? '#0f172a' : band.hex,
         weight: isSelected ? 2.5 : 1.5,
         dashArray: isSelected ? undefined : '4 3',
         fillColor: band.hex,
-        fillOpacity: isSelected ? Math.min(band.fillOpacity + 0.14, 0.5) : band.fillOpacity,
+        fillOpacity: isSelected ? 0.25 : baseOpacity,
       });
 
       const tooltipHtml = `
@@ -209,19 +386,125 @@ export function BengaluruMap({
 
       poly.on('mouseover', () => {
         if (!isSelected) {
-          poly.setStyle({ weight: 2.2, fillOpacity: band.fillOpacity + 0.1 });
+          poly.setStyle({ weight: 2.2, fillOpacity: 0.24 });
         }
       });
 
       poly.on('mouseout', () => {
         if (!isSelected) {
-          poly.setStyle({ weight: 1.5, fillOpacity: band.fillOpacity });
+          poly.setStyle({ weight: 1.5, fillOpacity: baseOpacity });
         }
       });
 
       poly.addTo(group);
+
+      // Clean floating micro-market score label
+      const shortName = market.name.split(' (')[0].split(' /')[0];
+      const labelIcon = L.divIcon({
+        className: 'flatscout-zone-label',
+        iconSize: [128, 30],
+        iconAnchor: [64, 15],
+        html: `
+          <div style="
+            display:inline-flex;
+            align-items:center;
+            gap:5px;
+            padding:2px 7px;
+            border-radius:4px;
+            background:rgba(255,255,255,0.88);
+            border:1px solid ${isSelected ? '#0f172a' : 'rgba(15,23,42,0.16)'};
+            box-shadow:0 1px 3px rgba(15,23,42,0.12);
+            pointer-events:none;
+            white-space:nowrap;
+          ">
+            <span style="
+              font-family:'Plus Jakarta Sans',sans-serif;
+              font-size:10px;
+              font-weight:700;
+              color:#0f172a;
+            ">${escapeHtml(shortName)}</span>
+            <span style="
+              font-family:'IBM Plex Mono',monospace;
+              font-size:10px;
+              font-weight:600;
+              color:${band.hex};
+            ">${score.toFixed(1)}</span>
+          </div>
+        `,
+      });
+
+      L.marker(market.center, {
+        icon: labelIcon,
+        interactive: false,
+        zIndexOffset: -50,
+      }).addTo(group);
     });
-  }, [layerMode, weights, selectedMarketId, onSelectMarket]);
+  }, [showZones, layerMode, weights, selectedMarketId, onSelectMarket]);
+
+  // Render Live Grounded Google Maps POIs on the map
+  useEffect(() => {
+    const group = poiLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+    if (!showGroundedPois || groundedPins.length === 0) return;
+
+    groundedPins.forEach((pin) => {
+      const style = getPoiStyle(pin.category);
+      const icon = L.divIcon({
+        className: 'flatscout-poi-pin',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        html: `
+          <div style="
+            width:24px;
+            height:24px;
+            border-radius:9999px;
+            background:${style.bg};
+            color:#ffffff;
+            border:2px solid #ffffff;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-family:'IBM Plex Mono',monospace;
+            font-size:10px;
+            font-weight:700;
+            box-shadow:0 2px 6px rgba(15,23,42,0.3);
+          ">
+            ${style.letter}
+          </div>
+        `,
+      });
+
+      const marker = L.marker([pin.lat, pin.lng], {
+        icon,
+        zIndexOffset: 250,
+      });
+
+      marker.bindTooltip(
+        `<div style="font-weight:600;font-size:12px">${escapeHtml(pin.name)}</div>
+         <div style="font-size:11px;color:#cbd5e1">${escapeHtml(style.label)}${pin.detail ? ` · ${escapeHtml(pin.detail.slice(0, 90))}` : ''}</div>`,
+        {
+          direction: 'top',
+          offset: [0, -10],
+          className: 'flatscout-tooltip',
+        }
+      );
+
+      const safeLink = isSafeHttpsUrl(pin.uri)
+        ? `<div style="margin-top:6px"><a href="${escapeHtml(pin.uri!)}" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:600;text-decoration:underline;font-size:11px">Open in Google Maps &rarr;</a></div>`
+        : '';
+
+      marker.bindPopup(
+        `<div style="max-width:220px;font-family:'DM Sans',sans-serif">
+           <div style="font-weight:700;font-size:12px;color:#0f172a">${escapeHtml(pin.name)}</div>
+           <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.4">${escapeHtml(pin.detail || style.label)}</div>
+           ${safeLink}
+         </div>`
+      );
+
+      marker.addTo(group);
+    });
+  }, [groundedPins, showGroundedPois]);
 
   // Render Apartment Markers
   useEffect(() => {
@@ -305,10 +588,15 @@ export function BengaluruMap({
     });
   }, [apartments, selectedApartmentId, onSelectApartment]);
 
-  // Smoothly pan to selected apartment or micro-market
+  // Smoothly pan to selected apartment or micro-market on user interaction
   useEffect(() => {
     const map = mapRef.current;
     if (!map || isPickingLocation) return;
+
+    if (!hasMountedSelectionRef.current) {
+      hasMountedSelectionRef.current = true;
+      return;
+    }
 
     if (selectedApartmentId) {
       const apt = apartments.find((a) => a.id === selectedApartmentId);
@@ -335,8 +623,8 @@ export function BengaluruMap({
   };
 
   return (
-    <div className="relative flex-1 h-full min-h-[540px] bg-slate-100 overflow-hidden">
-      <div ref={containerRef} className="w-full h-full" />
+    <div className="relative flex-1 w-full h-[540px] md:h-full min-h-[540px] bg-slate-100 overflow-hidden">
+      <div ref={containerRef} className="absolute inset-0 w-full h-full" />
 
       {/* Pick Location Banner */}
       {isPickingLocation && (
@@ -357,7 +645,7 @@ export function BengaluruMap({
 
       {/* Top-Left Choropleth Layer Switcher */}
       {!isPickingLocation && (
-        <div className="absolute top-4 left-4 z-[400] max-w-[calc(100%-2rem)]">
+        <div className="absolute top-4 left-4 z-[400] max-w-[calc(100%-8rem)]">
           <div
             className="inline-flex flex-wrap items-center gap-1 p-1 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg shadow-sm"
             role="tablist"
@@ -374,7 +662,7 @@ export function BengaluruMap({
                   : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
               }`}
             >
-              Composite Score
+              Composite
             </button>
             {PILLAR_KEYS.map((key) => (
               <button
@@ -396,13 +684,89 @@ export function BengaluruMap({
         </div>
       )}
 
+      {/* Top-Right Basemap & Readability Layers Control */}
+      {!isPickingLocation && (
+        <div className="absolute top-4 right-4 z-[400] flex flex-col items-end gap-2">
+          <button
+            type="button"
+            onClick={() => setShowLayerMenu((v) => !v)}
+            className="h-9 px-3 inline-flex items-center gap-1.5 bg-white/95 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 hover:bg-slate-50 shadow-sm transition-colors whitespace-nowrap"
+          >
+            <Layers className="w-3.5 h-3.5 text-teal-700" />
+            <span>Map Style</span>
+          </button>
+
+          {showLayerMenu && (
+            <div className="w-52 p-3 bg-white/98 border border-slate-200 rounded-lg shadow-lg space-y-3 text-xs">
+              <div>
+                <div className="font-semibold text-slate-900 mb-1.5">Basemap</div>
+                <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-md">
+                  {(Object.keys(BASEMAP_TILES) as BasemapStyle[]).map((style) => (
+                    <button
+                      key={style}
+                      type="button"
+                      onClick={() => setBasemap(style)}
+                      className={`py-1 text-[11px] font-medium rounded transition-colors ${
+                        basemap === style
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {BASEMAP_TILES[style].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100 space-y-2">
+                <div className="font-semibold text-slate-900">Overlays</div>
+                <label className="flex items-center justify-between text-slate-700 cursor-pointer">
+                  <span>Micro-Market Zones</span>
+                  <input
+                    type="checkbox"
+                    checked={showZones}
+                    onChange={(e) => setShowZones(e.target.checked)}
+                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                </label>
+                <label className="flex items-center justify-between text-slate-700 cursor-pointer">
+                  <span>Namma Metro &amp; ORR</span>
+                  <input
+                    type="checkbox"
+                    checked={showTransit}
+                    onChange={(e) => setShowTransit(e.target.checked)}
+                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                </label>
+                <label className="flex items-center justify-between text-slate-700 cursor-pointer">
+                  <span>Google Maps Places ({groundedPins.length})</span>
+                  <input
+                    type="checkbox"
+                    checked={showGroundedPois}
+                    onChange={(e) => setShowGroundedPois(e.target.checked)}
+                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Bottom-Left Cartographic Legend + Reset View */}
-      <div className="absolute bottom-5 left-4 z-[400] flex items-end gap-2">
+      <div className="absolute bottom-5 left-4 z-[400] flex items-end gap-2 max-w-[calc(100%-5rem)]">
         <div className="bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg px-3.5 py-2.5 shadow-sm">
-          <div className="text-[11px] font-semibold text-slate-800 mb-1.5">
-            {layerMode === 'composite'
-              ? 'Weighted Livability Index (0–10)'
-              : `${PILLAR_META[layerMode].label} (0–10)`}
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-1.5">
+            <span className="text-[11px] font-semibold text-slate-800">
+              {layerMode === 'composite'
+                ? 'Weighted Livability (0–10)'
+                : `${PILLAR_META[layerMode].label} (0–10)`}
+            </span>
+            {showGroundedPois && groundedPins.length > 0 && groundedSourceLabel && (
+              <span className="text-[10px] font-medium text-teal-800">
+                {groundedPins.length} Google Maps pins · {groundedSourceLabel}
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-slate-600 tabular-nums">
             <span className="inline-flex items-center gap-1.5">

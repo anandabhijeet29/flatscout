@@ -6,6 +6,10 @@ import {
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
+import { LivabilityRadarChart } from './LivabilityRadarChart';
+import { MapsGroundingSection } from './MapsGroundingSection';
+import { SearchIntelSection } from './SearchIntelSection';
+import { GroundedMapPin } from '../lib/mapsGrounding';
 import {
   BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
@@ -45,6 +49,7 @@ interface InspectorPanelProps {
   onEditApartment: (apartment: TrackedApartment) => void;
   onDeleteApartment: (apartmentId: string) => Promise<void>;
   onOpenAddForMarket: (marketId: string) => void;
+  onGroundedPinsChange: (pins: GroundedMapPin[], sourceLabel: string) => void;
   isSignedIn: boolean;
 }
 
@@ -66,9 +71,11 @@ export function InspectorPanel({
   onEditApartment,
   onDeleteApartment,
   onOpenAddForMarket,
+  onGroundedPinsChange,
   isSignedIn,
 }: InspectorPanelProps) {
   const [showWeightTuner, setShowWeightTuner] = useState(false);
+  const [liveIntelTab, setLiveIntelTab] = useState<'search' | 'maps'>('search');
 
   // Apartment local editing state for inline status & notes
   const [aptStatus, setAptStatus] = useState<ApartmentStatus>('Watching');
@@ -130,7 +137,7 @@ export function InspectorPanel({
     : selectedMarket;
 
   return (
-    <aside className="w-full lg:w-[400px] xl:w-[420px] shrink-0 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col h-full overflow-hidden">
+    <aside className="w-full md:w-[350px] lg:w-[400px] xl:w-[420px] shrink-0 bg-white border-t md:border-t-0 md:border-l border-slate-200 flex flex-col md:h-full overflow-hidden">
       {/* Compact Inspector Toolbar */}
       <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50/70">
         <div className="text-xs font-medium text-slate-600 truncate">
@@ -398,6 +405,54 @@ export function InspectorPanel({
                 </div>
               </div>
             </div>
+
+            {/* Live Location Intelligence: Google Maps & Google Search */}
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-slate-900">
+                  Live Intelligence
+                </h3>
+                <div className="inline-flex items-center gap-1 p-0.5 bg-slate-100 rounded-md">
+                  <button
+                    type="button"
+                    onClick={() => setLiveIntelTab('search')}
+                    className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      liveIntelTab === 'search'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    News &amp; Infra
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLiveIntelTab('maps')}
+                    className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      liveIntelTab === 'maps'
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Nearby Maps
+                  </button>
+                </div>
+              </div>
+
+              {liveIntelTab === 'maps' ? (
+                <MapsGroundingSection
+                  locationName={`${selectedApartment.name}, ${parentMarket?.name ?? 'Bengaluru'}`}
+                  lat={selectedApartment.lat}
+                  lng={selectedApartment.lng}
+                  onPinsLoaded={onGroundedPinsChange}
+                />
+              ) : (
+                <SearchIntelSection
+                  subject={selectedApartment.name}
+                  subjectType="apartment"
+                  microMarketName={parentMarket?.name}
+                />
+              )}
+            </div>
           </div>
         )}
 
@@ -460,8 +515,8 @@ export function InspectorPanel({
                 </div>
               </div>
 
-              {/* 5-Pillar Horizontal Precision Breakdown */}
-              <div className="pt-4 border-t border-slate-200 space-y-3">
+              {/* 5-Pillar Radar & Precision Breakdown */}
+              <div className="pt-4 border-t border-slate-200 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-slate-900">
                     5-Pillar Scorecard
@@ -470,7 +525,8 @@ export function InspectorPanel({
                     Score · Weight
                   </span>
                 </div>
-                <div className="space-y-3">
+                <LivabilityRadarChart market={selectedMarket} weights={weights} />
+                <div className="space-y-3 pt-1">
                   {PILLAR_KEYS.map((key) => {
                     const val = selectedMarket.scores[key];
                     const pBand = getScoreBand(val);
@@ -503,6 +559,53 @@ export function InspectorPanel({
                   <span className="font-medium text-slate-800">Civic check: </span>
                   {selectedMarket.civicNotes}
                 </p>
+              </div>
+
+              {/* Live Location Intelligence: Google Maps & Google Search */}
+              <div className="pt-4 border-t border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold text-slate-900">
+                    Live Intelligence
+                  </h3>
+                  <div className="inline-flex items-center gap-1 p-0.5 bg-slate-100 rounded-md">
+                    <button
+                      type="button"
+                      onClick={() => setLiveIntelTab('search')}
+                      className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                        liveIntelTab === 'search'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      News &amp; Infra
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLiveIntelTab('maps')}
+                      className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                        liveIntelTab === 'maps'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Nearby Maps
+                    </button>
+                  </div>
+                </div>
+
+                {liveIntelTab === 'maps' ? (
+                  <MapsGroundingSection
+                    locationName={selectedMarket.name}
+                    lat={selectedMarket.center[0]}
+                    lng={selectedMarket.center[1]}
+                    onPinsLoaded={onGroundedPinsChange}
+                  />
+                ) : (
+                  <SearchIntelSection
+                    subject={selectedMarket.name}
+                    subjectType="market"
+                  />
+                )}
               </div>
 
               {/* Tracked Apartments inside this Micro-Market */}
