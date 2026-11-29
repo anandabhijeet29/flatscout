@@ -33,30 +33,69 @@ interface BengaluruMapProps {
   onCancelPickLocation: () => void;
 }
 
-type BasemapStyle = 'voyager' | 'light' | 'osm';
+type BasemapStyle = 'streets' | 'minimal' | 'osm';
 
-const BASEMAP_TILES: Record<
-  BasemapStyle,
-  { label: string; url: string; attribution: string; subdomains?: string }
-> = {
-  voyager: {
+interface BasemapSpec {
+  label: string;
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  provider: 'stadia' | 'osm';
+}
+
+// Stadia Maps authenticates browser traffic by domain: localhost works with no
+// setup, and a deployed origin must be registered in the Stadia dashboard.
+// VITE_STADIA_API_KEY is optional (only for hosts that can't use domain auth);
+// it ships in the public bundle, so keep it domain-restricted.
+const STADIA_API_KEY =
+  (import.meta.env.VITE_STADIA_API_KEY as string | undefined)?.trim() || undefined;
+
+function stadiaTileUrl(style: string, tile = '{z}/{x}/{y}{r}'): string {
+  const key = STADIA_API_KEY ? `?api_key=${encodeURIComponent(STADIA_API_KEY)}` : '';
+  return `https://tiles.stadiamaps.com/tiles/${style}/${tile}.png${key}`;
+}
+
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+const STADIA_ATTRIBUTION =
+  '&copy; <a href="https://stadiamaps.com/" target="_blank" rel="noopener">Stadia Maps</a> ' +
+  '&copy; <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> ' +
+  OSM_ATTRIBUTION;
+
+const BASEMAP_TILES: Record<BasemapStyle, BasemapSpec> = {
+  streets: {
     label: 'Streets',
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-    subdomains: 'abcd',
+    url: stadiaTileUrl('osm_bright'),
+    attribution: STADIA_ATTRIBUTION,
+    maxZoom: 20,
+    provider: 'stadia',
   },
-  light: {
+  minimal: {
     label: 'Minimal',
-    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-    subdomains: 'abcd',
+    url: stadiaTileUrl('alidade_smooth'),
+    attribution: STADIA_ATTRIBUTION,
+    maxZoom: 20,
+    provider: 'stadia',
   },
   osm: {
     label: 'Detailed',
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors',
+    attribution: OSM_ATTRIBUTION,
+    maxZoom: 19,
+    provider: 'osm',
   },
 };
+
+// Stadia answers unauthorised requests with an HTTP 401 *image*, which Leaflet
+// renders without firing `tileerror`. Probe one tile per session (Stadia sends
+// CORS headers) so an unregistered domain falls back to the keyless OSM layer.
+let stadiaProbe: Promise<boolean> | null = null;
+function isStadiaAvailable(): Promise<boolean> {
+  stadiaProbe ??= fetch(stadiaTileUrl('osm_bright', '0/0/0'))
+    .then((res) => res.ok)
+    .catch(() => false);
+  return stadiaProbe;
+}
 
 const BENGALURU_CENTER: [number, number] = [12.978, 77.632];
 const DEFAULT_ZOOM = 11;
@@ -170,7 +209,7 @@ export function BengaluruMap({
   const pickMarkerRef = useRef<L.CircleMarker | null>(null);
   const hasMountedSelectionRef = useRef(false);
 
-  const [basemap, setBasemap] = useState<BasemapStyle>('voyager');
+  const [basemap, setBasemap] = useState<BasemapStyle>('streets');
   const [showZones, setShowZones] = useState(true);
   const [showTransit, setShowTransit] = useState(true);
   const [showGroundedPois, setShowGroundedPois] = useState(true);
@@ -255,12 +294,12 @@ export function BengaluruMap({
     const spec = BASEMAP_TILES[basemap];
     const layer = L.tileLayer(spec.url, {
       attribution: spec.attribution,
-      ...(spec.subdomains ? { subdomains: spec.subdomains } : {}),
-      maxZoom: 19,
+      maxZoom: spec.maxZoom,
     }).addTo(map);
 
+    let cancelled = false;
     let tileErrors = 0;
-    if (basemap !== 'osm') {
+    if (spec.provider !== 'osm') {
       layer.on('tileerror', () => {
         tileErrors += 1;
         if (tileErrors >= 3) {
@@ -268,8 +307,21 @@ export function BengaluruMap({
         }
       });
     }
+    if (spec.provider === 'stadia') {
+      void isStadiaAvailable().then((ok) => {
+        if (ok || cancelled) return;
+        console.warn(
+          'Stadia Maps tiles are unavailable for this origin; using OpenStreetMap. ' +
+            'Register the domain in the Stadia Maps dashboard or set VITE_STADIA_API_KEY.'
+        );
+        setBasemap('osm');
+      });
+    }
 
     tileLayerRef.current = layer;
+    return () => {
+      cancelled = true;
+    };
   }, [basemap]);
 
   // Render Namma Metro & ORR transit overlay
