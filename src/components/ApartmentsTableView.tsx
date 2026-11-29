@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpDown, MapPin, Plus, Search } from 'lucide-react';
+import { ocLabel } from '../lib/domain';
 import {
   BENGALURU_MICRO_MARKETS,
   computeCompositeScore,
+  STARTER_APARTMENTS,
   formatPricePerSqft,
   getScoreBand,
   STATUS_OPTIONS,
@@ -64,7 +66,7 @@ export function ApartmentsTableView({
         if (statusFilter !== 'All' && apt.status !== statusFilter) return false;
         if (marketFilter !== 'all' && apt.microMarketId !== marketFilter) return false;
         if (cauveryOnly && !apt.waterSource.includes('Cauvery')) return false;
-        if (ocOnly && !apt.ocReceived) return false;
+        if (ocOnly && apt.ocStatus !== 'received') return false;
         if (q) {
           const hay = `${apt.name} ${apt.builder} ${market?.name ?? ''} ${apt.reraId} ${apt.notes}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -210,7 +212,7 @@ export function ApartmentsTableView({
               onChange={(e) => setOcOnly(e.target.checked)}
               className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
             />
-            <span>OC Verified</span>
+            <span>OC received (with evidence)</span>
           </label>
         </div>
 
@@ -280,7 +282,9 @@ export function ApartmentsTableView({
                   }}
                   className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors"
                 >
-                  {seeding ? 'Loading Starter Data...' : 'Load 12 Bengaluru Starter Units'}
+                  {seeding
+                    ? 'Loading samples...'
+                    : `Load ${STARTER_APARTMENTS.length} sample units`}
                 </button>
               )}
             </div>
@@ -352,11 +356,11 @@ export function ApartmentsTableView({
                         <div className="text-[11px] text-slate-500">
                           {apt.builder}
                           <span aria-hidden="true"> · </span>
-                          {apt.ocReceived ? 'OC Verified' : 'OC Pending'}
+                          {ocLabel(apt.ocStatus, apt.ocCheckedOn).label}
                         </div>
                       </td>
                       <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
-                        <div>{market?.name ?? apt.microMarketId}</div>
+                        <div>{market?.name ?? 'Outside covered markets'}</div>
                         <div className="text-[11px] text-slate-400">
                           {market?.zone}
                         </div>
@@ -379,10 +383,16 @@ export function ApartmentsTableView({
                         {apt.possessionYear}
                       </td>
                       <td className="py-3 px-3 text-right whitespace-nowrap">
-                        <span className={`font-mono font-semibold tabular-nums ${band.textClass}`}>
-                          {livability.toFixed(1)}
-                        </span>
-                        <span className="text-[11px] text-slate-400"> · {band.label}</span>
+                        {market ? (
+                          <>
+                            <span className={`font-mono font-semibold tabular-nums ${band.textClass}`}>
+                              {livability.toFixed(1)}
+                            </span>
+                            <span className="text-[11px] text-slate-400"> · {band.label}</span>
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Not scored</span>
+                        )}
                       </td>
                       <td className="py-3 px-3 text-slate-700 whitespace-nowrap">
                         {apt.status}

@@ -61,14 +61,14 @@ service cloud.firestore {
       return data.keys().hasAll([
           'ownerId', 'name', 'builder', 'microMarketId',
           'lat', 'lng', 'priceCr', 'sqft', 'bhk',
-          'possessionYear', 'reraId', 'ocReceived', 'waterSource',
-          'status', 'notes', 'createdAt', 'updatedAt'
+          'possessionYear', 'reraId', 'ocStatus', 'ocEvidenceUrl', 'ocCheckedOn',
+          'waterSource', 'status', 'notes', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
           'ownerId', 'name', 'builder', 'microMarketId',
           'lat', 'lng', 'priceCr', 'sqft', 'bhk',
-          'possessionYear', 'reraId', 'ocReceived', 'waterSource',
-          'status', 'notes', 'createdAt', 'updatedAt'
+          'possessionYear', 'reraId', 'ocStatus', 'ocEvidenceUrl', 'ocCheckedOn',
+          'waterSource', 'status', 'notes', 'createdAt', 'updatedAt'
         ])
         && data.ownerId is string
         && data.ownerId.size() >= 1
@@ -100,14 +100,14 @@ service cloud.firestore {
         && data.bhk in ['1 BHK', '2 BHK', '2.5 BHK', '3 BHK', '3.5 BHK', '4 BHK', '4+ BHK']
         && data.possessionYear is number
         && data.possessionYear >= 1995
-        && data.possessionYear <= 2027
+        && data.possessionYear <= request.time.year() + 1
         && data.reraId is string
         && data.reraId.size() <= 64
-        && data.ocReceived is bool
+        && isValidOc(data)
         && data.waterSource is string
         && data.waterSource.size() >= 1
         && data.waterSource.size() <= 32
-        && data.waterSource in ['Cauvery + Borewell', 'Cauvery Only', 'Borewell + Tanker', 'Tanker Dependent']
+        && data.waterSource in ['Unknown', 'Cauvery + Borewell', 'Cauvery Only', 'Borewell + Tanker', 'Tanker Dependent']
         && data.status is string
         && data.status.size() >= 1
         && data.status.size() <= 24
@@ -116,6 +116,19 @@ service cloud.firestore {
         && data.notes.size() <= 1000
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    // OC is never "received" without evidence: a link and the date it was checked.
+    function isValidOc(data) {
+      return data.ocStatus is string
+        && data.ocStatus in ['unknown', 'received', 'not_found']
+        && data.ocEvidenceUrl is string
+        && data.ocEvidenceUrl.size() <= 500
+        && (data.ocEvidenceUrl == '' || data.ocEvidenceUrl.matches('^https://[^\\s]+$'))
+        && data.ocCheckedOn is string
+        && (data.ocCheckedOn == '' || data.ocCheckedOn.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && (data.ocStatus != 'received' || (data.ocEvidenceUrl != '' && data.ocCheckedOn != ''))
+        && (data.ocStatus != 'not_found' || data.ocCheckedOn != '');
     }
 
     function isValidLivabilityWeights(data) {
@@ -209,7 +222,10 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly([
               'name', 'builder', 'microMarketId', 'lat', 'lng',
               'priceCr', 'sqft', 'bhk', 'possessionYear', 'reraId',
-              'ocReceived', 'waterSource', 'status', 'notes', 'updatedAt'
+              'ocStatus', 'ocEvidenceUrl', 'ocCheckedOn', 'waterSource',
+              'status', 'notes', 'updatedAt',
+              // removed when migrating a legacy boolean-OC doc
+              'ocReceived'
             ])
           )
           && userWorkspaceExists(userId);

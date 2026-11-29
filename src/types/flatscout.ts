@@ -44,10 +44,18 @@ export type BhkOption =
   | '4+ BHK';
 
 export type WaterSourceOption =
+  | 'Unknown'
   | 'Cauvery + Borewell'
   | 'Cauvery Only'
   | 'Borewell + Tanker'
   | 'Tanker Dependent';
+
+/**
+ * Occupancy Certificate status. 'received' requires an evidence link and a
+ * checked-on date; 'not_found' requires a checked-on date. 'unknown' is the
+ * default: a tracked flat is never treated as OC-verified without evidence.
+ */
+export type OcStatus = 'unknown' | 'received' | 'not_found';
 
 export type ApartmentStatus =
   | 'Watching'
@@ -69,10 +77,16 @@ export interface TrackedApartment {
   bhk: BhkOption;
   possessionYear: number;
   reraId: string;
-  ocReceived: boolean;
+  ocStatus: OcStatus;
+  /** https:// link to the OC document or RERA page; '' when none */
+  ocEvidenceUrl: string;
+  /** YYYY-MM-DD the OC check was made; '' when never checked */
+  ocCheckedOn: string;
   waterSource: WaterSourceOption;
   status: ApartmentStatus;
   notes: string;
+  /** True when the stored doc still has the legacy boolean OC field */
+  legacyOcField?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -102,7 +116,9 @@ export interface ApartmentFormInput {
   bhk: BhkOption;
   possessionYear: number;
   reraId: string;
-  ocReceived: boolean;
+  ocStatus: OcStatus;
+  ocEvidenceUrl: string;
+  ocCheckedOn: string;
   waterSource: WaterSourceOption;
   status: ApartmentStatus;
   notes: string;

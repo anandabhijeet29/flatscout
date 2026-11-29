@@ -9,6 +9,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocFromServer,
@@ -30,8 +31,15 @@ import {
   LivabilityWeights,
   MarketVerdict,
   MicroMarketNote,
+  OcStatus,
   TrackedApartment,
+  WaterSourceOption,
 } from '../types/flatscout';
+import {
+  describeFirestoreError,
+  maxPossessionYear,
+  MIN_POSSESSION_YEAR,
+} from './domain';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -47,47 +55,19 @@ export enum OperationType {
   WRITE = 'write',
 }
 
-export interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
-}
-
+/**
+ * Logs and rethrows a Firestore failure as a readable error. The message
+ * deliberately carries no email, provider data or other account details,
+ * because it is shown in the UI and the console.
+ */
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
   path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const message = describeFirestoreError(error, operationType, path);
+  console.error('Firestore error:', message);
+  throw new Error(message);
 }
 
 async function testConnection() {
@@ -123,6 +103,33 @@ function formatTimestamp(ts: unknown): string | undefined {
     return ts.toDate().toISOString();
   }
   return undefined;
+}
+
+const OC_STATUSES: OcStatus[] = ['unknown', 'received', 'not_found'];
+
+/** Normalises OC fields for writing; mirrors the invariants in firestore.rules. */
+function ocPayload(input: {
+  ocStatus: OcStatus;
+  ocEvidenceUrl: string;
+  ocCheckedOn: string;
+}) {
+  return {
+    ocStatus: OC_STATUSES.includes(input.ocStatus) ? input.ocStatus : 'unknown',
+    ocEvidenceUrl: clampString(input.ocEvidenceUrl, 500),
+    ocCheckedOn: clampString(input.ocCheckedOn, 10),
+  };
+}
+
+/** Reads OC fields, mapping legacy boolean docs to 'unknown' (never 'received'). */
+function readOcFields(data: Record<string, unknown>) {
+  const legacyOcField = 'ocReceived' in data && !('ocStatus' in data);
+  const status = String(data.ocStatus ?? 'unknown') as OcStatus;
+  return {
+    ocStatus: OC_STATUSES.includes(status) ? status : 'unknown',
+    ocEvidenceUrl: String(data.ocEvidenceUrl ?? ''),
+    ocCheckedOn: String(data.ocCheckedOn ?? ''),
+    legacyOcField,
+  };
 }
 
 /**
@@ -179,8 +186,8 @@ export function subscribeApartments(
             bhk: data.bhk,
             possessionYear: Number(data.possessionYear),
             reraId: String(data.reraId || ''),
-            ocReceived: Boolean(data.ocReceived),
-            waterSource: data.waterSource,
+            ...readOcFields(data),
+            waterSource: data.waterSource as WaterSourceOption,
             status: data.status,
             notes: String(data.notes || ''),
             createdAt: formatTimestamp(data.createdAt),
@@ -218,9 +225,11 @@ export async function createApartmentDoc(
     priceCr: Number(clampNumber(input.priceCr, 0.2, 50).toFixed(2)),
     sqft: Math.round(clampNumber(input.sqft, 300, 15000)),
     bhk: input.bhk,
-    possessionYear: Math.round(clampNumber(input.possessionYear, 1995, 2027)),
+    possessionYear: Math.round(
+      clampNumber(input.possessionYear, MIN_POSSESSION_YEAR, maxPossessionYear())
+    ),
     reraId: clampString(input.reraId, 64),
-    ocReceived: Boolean(input.ocReceived),
+    ...ocPayload(input),
     waterSource: input.waterSource,
     status: input.status,
     notes: clampString(input.notes, 1000),
@@ -253,12 +262,16 @@ export async function updateApartmentDoc(
     priceCr: Number(clampNumber(input.priceCr, 0.2, 50).toFixed(2)),
     sqft: Math.round(clampNumber(input.sqft, 300, 15000)),
     bhk: input.bhk,
-    possessionYear: Math.round(clampNumber(input.possessionYear, 1995, 2027)),
+    possessionYear: Math.round(
+      clampNumber(input.possessionYear, MIN_POSSESSION_YEAR, maxPossessionYear())
+    ),
     reraId: clampString(input.reraId, 64),
-    ocReceived: Boolean(input.ocReceived),
+    ...ocPayload(input),
     waterSource: input.waterSource,
     status: input.status,
     notes: clampString(input.notes, 1000),
+    // Drop the legacy boolean field if this doc still has it (no-op otherwise).
+    ocReceived: deleteField(),
     updatedAt: serverTimestamp(),
   };
 
@@ -273,14 +286,27 @@ export async function updateApartmentStatusAndNotes(
   uid: string,
   apartmentId: string,
   status: ApartmentStatus,
-  notes: string
+  notes: string,
+  legacyOcField = false
 ): Promise<void> {
   const path = `users/${uid}/apartments/${apartmentId}`;
   const ref = doc(db, 'users', uid, 'apartments', apartmentId);
+  // Docs written before the OC change still carry a boolean `ocReceived`, which
+  // the rules no longer accept. Migrate them to 'unknown' on their next write:
+  // the old value defaulted to true and was never backed by evidence.
+  const migration = legacyOcField
+    ? {
+        ocStatus: 'unknown' as OcStatus,
+        ocEvidenceUrl: '',
+        ocCheckedOn: '',
+        ocReceived: deleteField(),
+      }
+    : {};
   try {
     await updateDoc(ref, {
       status,
       notes: clampString(notes, 1000),
+      ...migration,
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
@@ -319,7 +345,7 @@ export async function seedStarterApartmentsToCloud(uid: string): Promise<void> {
         bhk: apt.bhk,
         possessionYear: apt.possessionYear,
         reraId: clampString(apt.reraId, 64),
-        ocReceived: apt.ocReceived,
+        ...ocPayload(apt),
         waterSource: apt.waterSource,
         status: apt.status,
         notes: clampString(apt.notes, 1000),

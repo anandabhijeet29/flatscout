@@ -1,25 +1,39 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Crosshair, X } from 'lucide-react';
 import {
   BENGALURU_MICRO_MARKETS,
   BHK_OPTIONS,
+  findEnclosingMicroMarket,
   STATUS_OPTIONS,
   WATER_SOURCE_OPTIONS,
 } from '../data/bengaluruData';
 import {
+  maxPossessionYear,
+  MIN_POSSESSION_YEAR,
+  OC_STATUS_OPTIONS,
+  UNMAPPED_MARKET_ID,
+  validateOc,
+} from '../lib/domain';
+import {
   ApartmentFormInput,
   ApartmentStatus,
   BhkOption,
+  OcStatus,
   TrackedApartment,
   WaterSourceOption,
 } from '../types/flatscout';
 
 interface ApartmentDrawerProps {
   open: boolean;
+  /**
+   * Incremented by the parent each time the drawer is opened fresh (add or
+   * edit). The form resets only when this changes, so closing the drawer to
+   * pick a location on the map and coming back keeps what was typed.
+   */
+  session: number;
   editingApartment: TrackedApartment | null;
   initialMarketId?: string | null;
   pickedCoords: [number, number] | null;
-  pickedMarketId: string | null;
   onStartPickOnMap: () => void;
   onClose: () => void;
   onSubmit: (input: ApartmentFormInput, editingId?: string) => Promise<void>;
@@ -27,10 +41,10 @@ interface ApartmentDrawerProps {
 
 export function ApartmentDrawer({
   open,
+  session,
   editingApartment,
   initialMarketId,
   pickedCoords,
-  pickedMarketId,
   onStartPickOnMap,
   onClose,
   onSubmit,
@@ -41,7 +55,6 @@ export function ApartmentDrawer({
 
   const [name, setName] = useState('');
   const [builder, setBuilder] = useState('');
-  const [microMarketId, setMicroMarketId] = useState(defaultMarket.id);
   const [lat, setLat] = useState(defaultMarket.center[0].toFixed(5));
   const [lng, setLng] = useState(defaultMarket.center[1].toFixed(5));
   const [priceCr, setPriceCr] = useState('1.85');
@@ -49,8 +62,10 @@ export function ApartmentDrawer({
   const [bhk, setBhk] = useState<BhkOption>('3 BHK');
   const [possessionYear, setPossessionYear] = useState('2021');
   const [reraId, setReraId] = useState('');
-  const [ocReceived, setOcReceived] = useState(true);
-  const [waterSource, setWaterSource] = useState<WaterSourceOption>('Cauvery + Borewell');
+  const [ocStatus, setOcStatus] = useState<OcStatus>('unknown');
+  const [ocEvidenceUrl, setOcEvidenceUrl] = useState('');
+  const [ocCheckedOn, setOcCheckedOn] = useState('');
+  const [waterSource, setWaterSource] = useState<WaterSourceOption>('Unknown');
   const [status, setStatus] = useState<ApartmentStatus>('Shortlisted');
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +77,6 @@ export function ApartmentDrawer({
     if (editingApartment) {
       setName(editingApartment.name);
       setBuilder(editingApartment.builder);
-      setMicroMarketId(editingApartment.microMarketId);
       setLat(editingApartment.lat.toFixed(5));
       setLng(editingApartment.lng.toFixed(5));
       setPriceCr(editingApartment.priceCr.toString());
@@ -70,7 +84,9 @@ export function ApartmentDrawer({
       setBhk(editingApartment.bhk);
       setPossessionYear(editingApartment.possessionYear.toString());
       setReraId(editingApartment.reraId);
-      setOcReceived(editingApartment.ocReceived);
+      setOcStatus(editingApartment.ocStatus);
+      setOcEvidenceUrl(editingApartment.ocEvidenceUrl);
+      setOcCheckedOn(editingApartment.ocCheckedOn);
       setWaterSource(editingApartment.waterSource);
       setStatus(editingApartment.status);
       setNotes(editingApartment.notes);
@@ -80,7 +96,6 @@ export function ApartmentDrawer({
         BENGALURU_MICRO_MARKETS[0];
       setName('');
       setBuilder('');
-      setMicroMarketId(m.id);
       setLat(m.center[0].toFixed(5));
       setLng(m.center[1].toFixed(5));
       setPriceCr('1.85');
@@ -88,29 +103,40 @@ export function ApartmentDrawer({
       setBhk('3 BHK');
       setPossessionYear('2021');
       setReraId('');
-      setOcReceived(true);
-      setWaterSource('Cauvery + Borewell');
+      setOcStatus('unknown');
+      setOcEvidenceUrl('');
+      setOcCheckedOn('');
+      setWaterSource('Unknown');
       setStatus('Shortlisted');
       setNotes('');
     }
-  }, [open, editingApartment, initialMarketId]);
+    // Reset only on a fresh open (session change), never when returning from
+    // a map pick, which toggles `open` but keeps the same session.
+  }, [session]);
 
   useEffect(() => {
     if (pickedCoords) {
       setLat(pickedCoords[0].toFixed(5));
       setLng(pickedCoords[1].toFixed(5));
     }
-    if (pickedMarketId) {
-      setMicroMarketId(pickedMarketId);
-    }
-  }, [pickedCoords, pickedMarketId]);
+  }, [pickedCoords]);
+
+  // The micro-market always follows the coordinates, so a flat can never be
+  // stored under a market its pin is not inside.
+  const detectedMarket = useMemo(() => {
+    const la = Number(lat);
+    const ln = Number(lng);
+    if (!Number.isFinite(la) || !Number.isFinite(ln)) return null;
+    return findEnclosingMicroMarket(la, ln);
+  }, [lat, lng]);
 
   if (!open) return null;
 
+  const maxYear = maxPossessionYear();
+
   const handleMarketSelect = (nextMarketId: string) => {
-    setMicroMarketId(nextMarketId);
     const m = BENGALURU_MICRO_MARKETS.find((x) => x.id === nextMarketId);
-    if (m && !editingApartment) {
+    if (m) {
       setLat(m.center[0].toFixed(5));
       setLng(m.center[1].toFixed(5));
     }
@@ -150,8 +176,17 @@ export function ApartmentDrawer({
       setError('Area must be between 300 and 15,000 sq ft.');
       return;
     }
-    if (!Number.isFinite(parsedYear) || parsedYear < 1995 || parsedYear > 2027) {
-      setError('Possession year must be between 1995 and 2027.');
+    if (
+      !Number.isFinite(parsedYear) ||
+      parsedYear < MIN_POSSESSION_YEAR ||
+      parsedYear > maxYear
+    ) {
+      setError(`Possession year must be between ${MIN_POSSESSION_YEAR} and ${maxYear}.`);
+      return;
+    }
+    const ocError = validateOc(ocStatus, ocEvidenceUrl.trim(), ocCheckedOn);
+    if (ocError) {
+      setError(ocError);
       return;
     }
 
@@ -161,7 +196,7 @@ export function ApartmentDrawer({
         {
           name: name.trim(),
           builder: builder.trim(),
-          microMarketId,
+          microMarketId: detectedMarket?.id ?? UNMAPPED_MARKET_ID,
           lat: parsedLat,
           lng: parsedLng,
           priceCr: parsedPrice,
@@ -169,7 +204,9 @@ export function ApartmentDrawer({
           bhk,
           possessionYear: Math.round(parsedYear),
           reraId: reraId.trim(),
-          ocReceived,
+          ocStatus,
+          ocEvidenceUrl: ocEvidenceUrl.trim(),
+          ocCheckedOn,
           waterSource,
           status,
           notes: notes.trim(),
@@ -253,10 +290,16 @@ export function ApartmentDrawer({
                 </label>
                 <select
                   id="apt-market"
-                  value={microMarketId}
+                  value={detectedMarket?.id ?? UNMAPPED_MARKET_ID}
                   onChange={(e) => handleMarketSelect(e.target.value)}
+                  title="Set from the location. Choosing a market moves the pin to its centre."
                   className="w-full h-9 px-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
                 >
+                  {!detectedMarket && (
+                    <option value={UNMAPPED_MARKET_ID} disabled>
+                      Outside covered markets
+                    </option>
+                  )}
                   {BENGALURU_MICRO_MARKETS.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}
@@ -311,6 +354,17 @@ export function ApartmentDrawer({
                   />
                 </div>
               </div>
+              {detectedMarket ? (
+                <p className="text-[11px] text-slate-500">
+                  Inside <span className="font-medium text-slate-700">{detectedMarket.name}</span>.
+                  The micro-market follows the pin.
+                </p>
+              ) : (
+                <p className="text-[11px] text-amber-800">
+                  This point is outside every covered micro-market. It will be saved as
+                  unmapped and won't get a livability score.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-3">
@@ -389,8 +443,8 @@ export function ApartmentDrawer({
                 <input
                   id="apt-year"
                   type="number"
-                  min="1995"
-                  max="2027"
+                  min={MIN_POSSESSION_YEAR}
+                  max={maxYear}
                   required
                   value={possessionYear}
                   onChange={(e) => setPossessionYear(e.target.value)}
@@ -433,15 +487,59 @@ export function ApartmentDrawer({
               </div>
             </div>
 
-            <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-700 cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={ocReceived}
-                onChange={(e) => setOcReceived(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-teal-700 focus:ring-teal-600"
-              />
-              <span>Occupancy Certificate (OC) &amp; A-Khata verified</span>
-            </label>
+            <fieldset className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
+              <legend className="px-1 text-xs font-medium text-slate-700">
+                Occupancy Certificate (OC)
+              </legend>
+              <select
+                id="apt-oc-status"
+                aria-label="OC status"
+                value={ocStatus}
+                onChange={(e) => setOcStatus(e.target.value as OcStatus)}
+                className="w-full h-9 px-2.5 text-sm text-slate-900 bg-white border border-slate-200 rounded-lg"
+              >
+                {OC_STATUS_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {ocStatus !== 'unknown' && (
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label htmlFor="apt-oc-date" className="block text-[11px] text-slate-500 mb-1">
+                      Checked on
+                    </label>
+                    <input
+                      id="apt-oc-date"
+                      type="date"
+                      required
+                      value={ocCheckedOn}
+                      onChange={(e) => setOcCheckedOn(e.target.value)}
+                      className="w-full h-8 px-2 text-xs text-slate-900 bg-white border border-slate-200 rounded-md"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <label htmlFor="apt-oc-url" className="block text-[11px] text-slate-500 mb-1">
+                      Evidence link {ocStatus === 'received' ? '(required)' : '(optional)'}
+                    </label>
+                    <input
+                      id="apt-oc-url"
+                      type="url"
+                      required={ocStatus === 'received'}
+                      maxLength={500}
+                      value={ocEvidenceUrl}
+                      onChange={(e) => setOcEvidenceUrl(e.target.value)}
+                      placeholder="https:// OC document or RERA page"
+                      className="w-full h-8 px-2.5 text-xs text-slate-900 bg-white border border-slate-200 rounded-md"
+                    />
+                  </div>
+                </div>
+              )}
+              <p className="text-[11px] text-slate-500">
+                Khata type is checked separately; this records OC only.
+              </p>
+            </fieldset>
 
             <div>
               <label htmlFor="apt-notes" className="block text-xs font-medium text-slate-700 mb-1">
