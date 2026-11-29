@@ -214,7 +214,7 @@ export function BengaluruMap({
   const pickMarkerRef = useRef<L.CircleMarker | null>(null);
   const hasMountedSelectionRef = useRef(false);
 
-  const [basemap, setBasemap] = useState<BasemapStyle>('streets');
+  const [basemap, setBasemap] = useState<BasemapStyle>('minimal');
   const [showPricePins, setShowPricePins] = useState(DEFAULT_ZOOM >= PRICE_PIN_MIN_ZOOM);
   const [showZones, setShowZones] = useState(true);
   const [showTransit, setShowTransit] = useState(true);
