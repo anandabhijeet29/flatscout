@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ocLabel } from '../lib/domain';
 import {
   ArrowUpRight,
   Building2,
@@ -228,7 +229,7 @@ export function InspectorPanel({
                   <p className="mt-1 text-xs text-slate-500">
                     {selectedApartment.builder}
                     <span aria-hidden="true"> · </span>
-                    {parentMarket?.name ?? selectedApartment.microMarketId}
+                    {parentMarket?.name ?? 'Outside covered markets'}
                   </p>
                 </div>
                 <div className="text-right shrink-0">
@@ -252,8 +253,19 @@ export function InspectorPanel({
                 <div>
                   <div className="text-slate-500">Handover &amp; OC</div>
                   <div className="mt-0.5 font-medium text-slate-900 tabular-nums">
-                    {selectedApartment.possessionYear} · {selectedApartment.ocReceived ? 'OC Received' : 'OC Pending'}
+                    {selectedApartment.possessionYear} ·{' '}
+                    {ocLabel(selectedApartment.ocStatus, selectedApartment.ocCheckedOn).label}
                   </div>
+                  {selectedApartment.ocStatus !== 'unknown' && selectedApartment.ocEvidenceUrl && (
+                    <a
+                      href={selectedApartment.ocEvidenceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="mt-0.5 inline-block text-[11px] text-teal-800 underline break-all"
+                    >
+                      OC evidence
+                    </a>
+                  )}
                 </div>
                 <div>
                   <div className="text-slate-500">Water Supply</div>
@@ -269,7 +281,7 @@ export function InspectorPanel({
                 </div>
                 {selectedApartment.reraId && (
                   <div className="col-span-2">
-                    <div className="text-slate-500">RERA / OC Reference</div>
+                    <div className="text-slate-500">RERA Reference</div>
                     <div className="mt-0.5 font-mono text-[11px] text-slate-700 break-all">
                       {selectedApartment.reraId}
                     </div>

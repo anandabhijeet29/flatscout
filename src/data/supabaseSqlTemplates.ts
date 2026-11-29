@@ -27,6 +27,7 @@ create extension if not exists pgcrypto;
 -- Domain Enums
 do $$ begin
   create type public.water_source_type as enum (
+    'Unknown',
     'Cauvery + Borewell',
     'Cauvery Only',
     'Borewell + Tanker',
@@ -89,10 +90,22 @@ create table if not exists public.apartments (
   sqft integer not null check (sqft between 300 and 15000),
   price_per_sqft integer generated always as (round(price_inr::numeric / sqft)) stored,
   bhk text not null check (bhk in ('1 BHK','2 BHK','2.5 BHK','3 BHK','3.5 BHK','4 BHK','4+ BHK')),
-  possession_year smallint not null check (possession_year between 1995 and 2027),
+  possession_year smallint not null
+    check (possession_year between 1995 and extract(year from current_date)::int + 1),
   rera_id text not null default '',
-  oc_received boolean not null default true,
-  water_source public.water_source_type not null default 'Cauvery + Borewell',
+  -- OC is never 'received' without evidence (a link and the date checked)
+  oc_status text not null default 'unknown'
+    check (oc_status in ('unknown', 'received', 'not_found')),
+  oc_evidence_url text not null default ''
+    check (oc_evidence_url = '' or oc_evidence_url like 'https://%'),
+  oc_checked_on date,
+  constraint oc_received_needs_evidence check (
+    oc_status <> 'received' or (oc_evidence_url <> '' and oc_checked_on is not null)
+  ),
+  constraint oc_not_found_needs_date check (
+    oc_status <> 'not_found' or oc_checked_on is not null
+  ),
+  water_source public.water_source_type not null default 'Unknown',
   status public.apartment_status_type not null default 'Watching',
   notes text not null default '' check (char_length(notes) <= 1000),
   created_at timestamptz not null default now(),
@@ -333,7 +346,7 @@ on conflict (id) do update set
 /*
 insert into public.apartments (
   user_id, name, builder, location, price_inr, sqft, bhk,
-  possession_year, rera_id, oc_received, water_source, status, notes
+  possession_year, rera_id, oc_status, water_source, status, notes
 )
 values
 ${STARTER_APARTMENTS.slice(0, 4)
@@ -343,7 +356,7 @@ ${STARTER_APARTMENTS.slice(0, 4)
     '<YOUR_AUTH_USER_UUID>', '${esc(a.name)}', '${esc(a.builder)}',
     extensions.st_geogfromtext('SRID=4326;POINT(${a.lng.toFixed(5)} ${a.lat.toFixed(5)})'),
     ${Math.round(a.priceCr * 10_000_000)}, ${a.sqft}, '${a.bhk}',
-    ${a.possessionYear}, '${esc(a.reraId)}', ${a.ocReceived}, '${a.waterSource}', '${a.status}', '${esc(a.notes)}'
+    ${a.possessionYear}, '${esc(a.reraId)}', '${a.ocStatus}', '${a.waterSource}', '${a.status}', '${esc(a.notes)}'
   )`;
   })
   .join(',\n')};

@@ -10,7 +10,6 @@ import { SchemaWorkbenchView } from './components/SchemaWorkbenchView';
 import {
   BENGALURU_MICRO_MARKETS,
   DEFAULT_WEIGHTS,
-  findEnclosingMicroMarket,
   STARTER_APARTMENTS,
 } from './data/bengaluruData';
 import {
@@ -71,11 +70,12 @@ export default function App() {
 
   // Add / Edit Apartment Drawer & Map Picking state
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Bumped on every fresh open so the drawer resets its form only then.
+  const [drawerSession, setDrawerSession] = useState(0);
   const [editingApartment, setEditingApartment] = useState<TrackedApartment | null>(null);
   const [drawerInitialMarketId, setDrawerInitialMarketId] = useState<string | null>(null);
   const [isPickingLocation, setIsPickingLocation] = useState(false);
   const [pickedCoords, setPickedCoords] = useState<[number, number] | null>(null);
-  const [pickedMarketId, setPickedMarketId] = useState<string | null>(null);
 
   const weightsDirty = useMemo(
     () =>
@@ -222,14 +222,14 @@ export default function App() {
     setEditingApartment(null);
     setDrawerInitialMarketId(marketId ?? selectedMarketId ?? 'indiranagar');
     setPickedCoords(null);
-    setPickedMarketId(null);
+    setDrawerSession((n) => n + 1);
     setDrawerOpen(true);
   };
 
   const handleOpenEditDrawer = (apartment: TrackedApartment) => {
     setEditingApartment(apartment);
     setPickedCoords(null);
-    setPickedMarketId(null);
+    setDrawerSession((n) => n + 1);
     setDrawerOpen(true);
   };
 
@@ -240,9 +240,8 @@ export default function App() {
   };
 
   const handlePickLocation = useCallback((lat: number, lng: number) => {
-    const enclosing = findEnclosingMicroMarket(lat, lng);
+    // The drawer derives the micro-market from these coordinates.
     setPickedCoords([lat, lng]);
-    setPickedMarketId(enclosing.id);
     setIsPickingLocation(false);
     setDrawerOpen(true);
   }, []);
@@ -292,7 +291,8 @@ export default function App() {
     notes: string
   ) => {
     if (user) {
-      await updateApartmentStatusAndNotes(user.uid, apartmentId, status, notes);
+      const legacy = apartments.find((a) => a.id === apartmentId)?.legacyOcField ?? false;
+      await updateApartmentStatusAndNotes(user.uid, apartmentId, status, notes, legacy);
       return;
     }
     setApartments((prev) =>
@@ -549,10 +549,10 @@ export default function App() {
       {/* Slide-Over Add/Edit Apartment Drawer */}
       <ApartmentDrawer
         open={drawerOpen}
+        session={drawerSession}
         editingApartment={editingApartment}
         initialMarketId={drawerInitialMarketId}
         pickedCoords={pickedCoords}
-        pickedMarketId={pickedMarketId}
         onStartPickOnMap={handleStartPickOnMap}
         onClose={() => {
           setDrawerOpen(false);
