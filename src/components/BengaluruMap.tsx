@@ -101,6 +101,9 @@ function isStadiaAvailable(): Promise<boolean> {
 
 const BENGALURU_CENTER: [number, number] = [12.978, 77.632];
 const DEFAULT_ZOOM = 11;
+// Below this zoom, apartments render as small dots so the micro-market
+// name + score labels stay readable; price pills appear once zoomed in.
+const PRICE_PIN_MIN_ZOOM = 13;
 
 const NAMMA_METRO_PURPLE: [number, number][] = [
   [12.9212, 77.4982],
@@ -212,6 +215,7 @@ export function BengaluruMap({
   const hasMountedSelectionRef = useRef(false);
 
   const [basemap, setBasemap] = useState<BasemapStyle>('streets');
+  const [showPricePins, setShowPricePins] = useState(DEFAULT_ZOOM >= PRICE_PIN_MIN_ZOOM);
   const [showZones, setShowZones] = useState(true);
   const [showTransit, setShowTransit] = useState(true);
   const [showGroundedPois, setShowGroundedPois] = useState(true);
@@ -244,6 +248,10 @@ export function BengaluruMap({
     polygonLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
+
+    map.on('zoomend', () => {
+      setShowPricePins(map.getZoom() >= PRICE_PIN_MIN_ZOOM);
+    });
 
     map.on('click', (e: L.LeafletMouseEvent) => {
       if (isPickingRef.current) {
@@ -490,10 +498,12 @@ export function BengaluruMap({
         `,
       });
 
+      // Above unselected apartment markers (100) so names stay readable;
+      // non-interactive, so clicks still reach the markers underneath.
       L.marker(market.center, {
         icon: labelIcon,
         interactive: false,
-        zIndexOffset: -50,
+        zIndexOffset: 300,
       }).addTo(group);
     });
   }, [markets, showZones, layerMode, weights, selectedMarketId, onSelectMarket]);
@@ -591,8 +601,25 @@ export function BengaluruMap({
           : '#0f172a';
 
       const borderColor = isSelected ? '#0f766e' : '#0f172a';
+      const priceLabel = `₹${apt.priceCr.toFixed(2)}Cr`;
 
-      const icon = L.divIcon({
+      const icon = !showPricePins && !isSelected
+        ? L.divIcon({
+            className: 'flatscout-apt-dot',
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+            html: `
+              <div style="
+                width:14px;
+                height:14px;
+                border-radius:9999px;
+                background:${bg};
+                border:2px solid ${bg === '#ffffff' ? '#0f172a' : '#ffffff'};
+                box-shadow:0 1px 4px rgba(15,23,42,0.35);
+              "></div>
+            `,
+          })
+        : L.divIcon({
         className: 'flatscout-apt-pin',
         iconSize: [74, 28],
         iconAnchor: [37, 14],
@@ -615,10 +642,10 @@ export function BengaluruMap({
             transform:${isSelected ? 'scale(1.08)' : 'scale(1)'};
             transition:transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
           ">
-            ₹${apt.priceCr.toFixed(2)}Cr
+            ${priceLabel}
           </div>
         `,
-      });
+          });
 
       const marker = L.marker([apt.lat, apt.lng], {
         icon,
@@ -627,7 +654,7 @@ export function BengaluruMap({
 
       marker.bindTooltip(
         `<div style="font-weight:600;font-size:12px">${escapeHtml(apt.name)}</div>
-         <div style="font-size:11px;color:#cbd5e1">${escapeHtml(apt.bhk)} · ${apt.sqft.toLocaleString('en-IN')} sq ft · ${escapeHtml(apt.status)}</div>`,
+         <div style="font-size:11px;color:#cbd5e1">${priceLabel} · ${escapeHtml(apt.bhk)} · ${apt.sqft.toLocaleString('en-IN')} sq ft · ${escapeHtml(apt.status)}</div>`,
         {
           direction: 'top',
           offset: [0, -10],
@@ -643,7 +670,7 @@ export function BengaluruMap({
 
       marker.addTo(group);
     });
-  }, [apartments, selectedApartmentId, onSelectApartment]);
+  }, [apartments, selectedApartmentId, onSelectApartment, showPricePins]);
 
   // Smoothly pan to selected apartment or micro-market on user interaction
   useEffect(() => {
