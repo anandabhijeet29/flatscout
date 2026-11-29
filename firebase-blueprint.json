@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Root user workspace document for FlatScout.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "TrackedApartment": {
+      "title": "TrackedApartment",
+      "description": "A ready-to-move Bengaluru apartment tracked by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "builder": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "microMarketId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "lat": {
+          "type": "number",
+          "description": "Latitude within Bengaluru metro bounds (12.70 to 13.25)"
+        },
+        "lng": {
+          "type": "number",
+          "description": "Longitude within Bengaluru metro bounds (77.35 to 77.85)"
+        },
+        "priceCr": {
+          "type": "number",
+          "description": "Asking price in INR Crores (0.2 to 50)"
+        },
+        "sqft": {
+          "type": "number",
+          "description": "Super built-up area in square feet (300 to 15000)"
+        },
+        "bhk": {
+          "type": "string",
+          "enum": ["1 BHK", "2 BHK", "2.5 BHK", "3 BHK", "3.5 BHK", "4 BHK", "4+ BHK"],
+          "maxLength": 16
+        },
+        "possessionYear": {
+          "type": "number",
+          "description": "Year of occupancy certificate / handover (1995 to 2027)"
+        },
+        "reraId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "ocReceived": {
+          "type": "boolean"
+        },
+        "waterSource": {
+          "type": "string",
+          "enum": ["Cauvery + Borewell", "Cauvery Only", "Borewell + Tanker", "Tanker Dependent"],
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Watching", "Shortlisted", "Site Visit", "Negotiating", "Archived"],
+          "maxLength": 24
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "builder",
+        "microMarketId",
+        "lat",
+        "lng",
+        "priceCr",
+        "sqft",
+        "bhk",
+        "possessionYear",
+        "reraId",
+        "ocReceived",
+        "waterSource",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LivabilityWeights": {
+      "title": "LivabilityWeights",
+      "description": "User-defined 5-pillar livability scoring weights summing to 100.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "waterCivic": {
+          "type": "number"
+        },
+        "commute": {
+          "type": "number"
+        },
+        "socialInfra": {
+          "type": "number"
+        },
+        "greenAqi": {
+          "type": "number"
+        },
+        "safety": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "waterCivic",
+        "commute",
+        "socialInfra",
+        "greenAqi",
+        "safety",
+        "updatedAt"
+      ]
+    },
+    "MicroMarketNote": {
+      "title": "MicroMarketNote",
+      "description": "User's private field observations and verdict for a Bengaluru micro-market.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "marketId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["Top Pick", "Consider", "Watchlist", "Avoid"],
+          "maxLength": 24
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "marketId", "verdict", "note", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated root workspace profile required as the Master Gate parent."
+    },
+    "/users/{userId}/apartments/{apartmentId}": {
+      "schema": { "$ref": "#/entities/TrackedApartment" },
+      "description": "Private collection of ready-to-move Bengaluru apartments tracked by the user."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/LivabilityWeights" },
+      "description": "User custom 5-pillar livability scoring weights (doc ID: livability)."
+    },
+    "/users/{userId}/microMarketNotes/{marketId}": {
+      "schema": { "$ref": "#/entities/MicroMarketNote" },
+      "description": "Private field observations and personal verdicts per Bengaluru micro-market."
+    }
+  }
+}

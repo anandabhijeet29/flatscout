@@ -1,0 +1,289 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMarketId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 64 && id.matches('^[a-z0-9-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userWorkspaceExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Validation Blueprints (Anti-Update-Gap)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrackedApartment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'builder', 'microMarketId',
+          'lat', 'lng', 'priceCr', 'sqft', 'bhk',
+          'possessionYear', 'reraId', 'ocReceived', 'waterSource',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'builder', 'microMarketId',
+          'lat', 'lng', 'priceCr', 'sqft', 'bhk',
+          'possessionYear', 'reraId', 'ocReceived', 'waterSource',
+          'status', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 120
+        && data.builder is string
+        && data.builder.size() >= 2
+        && data.builder.size() <= 80
+        && isValidMarketId(data.microMarketId)
+        && data.lat is number
+        && data.lat >= 12.70
+        && data.lat <= 13.25
+        && data.lng is number
+        && data.lng >= 77.35
+        && data.lng <= 77.85
+        && data.priceCr is number
+        && data.priceCr >= 0.2
+        && data.priceCr <= 50
+        && data.sqft is number
+        && data.sqft >= 300
+        && data.sqft <= 15000
+        && data.bhk is string
+        && data.bhk.size() >= 1
+        && data.bhk.size() <= 16
+        && data.bhk in ['1 BHK', '2 BHK', '2.5 BHK', '3 BHK', '3.5 BHK', '4 BHK', '4+ BHK']
+        && data.possessionYear is number
+        && data.possessionYear >= 1995
+        && data.possessionYear <= 2027
+        && data.reraId is string
+        && data.reraId.size() <= 64
+        && data.ocReceived is bool
+        && data.waterSource is string
+        && data.waterSource.size() >= 1
+        && data.waterSource.size() <= 32
+        && data.waterSource in ['Cauvery + Borewell', 'Cauvery Only', 'Borewell + Tanker', 'Tanker Dependent']
+        && data.status is string
+        && data.status.size() >= 1
+        && data.status.size() <= 24
+        && data.status in ['Watching', 'Shortlisted', 'Site Visit', 'Negotiating', 'Archived']
+        && data.notes is string
+        && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLivabilityWeights(data) {
+      return data.keys().hasAll([
+          'ownerId', 'waterCivic', 'commute', 'socialInfra', 'greenAqi', 'safety', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'waterCivic', 'commute', 'socialInfra', 'greenAqi', 'safety', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && data.waterCivic is number && data.waterCivic >= 0 && data.waterCivic <= 100
+        && data.commute is number && data.commute >= 0 && data.commute <= 100
+        && data.socialInfra is number && data.socialInfra >= 0 && data.socialInfra <= 100
+        && data.greenAqi is number && data.greenAqi >= 0 && data.greenAqi <= 100
+        && data.safety is number && data.safety >= 0 && data.safety <= 100
+        && (data.waterCivic + data.commute + data.socialInfra + data.greenAqi + data.safety) == 100
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMicroMarketNote(data, marketId) {
+      return data.keys().hasAll(['ownerId', 'marketId', 'verdict', 'note', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'marketId', 'verdict', 'note', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == request.auth.uid
+        && isValidMarketId(data.marketId)
+        && data.marketId == marketId
+        && data.verdict is string
+        && data.verdict.size() >= 1
+        && data.verdict.size() <= 24
+        && data.verdict in ['Top Pick', 'Consider', 'Watchlist', 'Avoid']
+        && data.note is string
+        && data.note.size() <= 1200
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Root User Workspace (Master Gate Parent)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+
+      // 2. Tracked Apartments Subcollection
+      match /apartments/{apartmentId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(apartmentId)
+          && userWorkspaceExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(apartmentId)
+          && isValidTrackedApartment(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userWorkspaceExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(apartmentId)
+          && isValidTrackedApartment(incoming())
+          && existing().status != 'Archived'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Update Status & Notes
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']) ||
+            // Action: Edit Apartment Specifications
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'builder', 'microMarketId', 'lat', 'lng',
+              'priceCr', 'sqft', 'bhk', 'possessionYear', 'reraId',
+              'ocReceived', 'waterSource', 'status', 'notes', 'updatedAt'
+            ])
+          )
+          && userWorkspaceExists(userId);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(apartmentId)
+          && existing().ownerId == request.auth.uid
+          && userWorkspaceExists(userId);
+      }
+
+      // 3. Livability Weight Preferences
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && prefId == 'livability'
+          && userWorkspaceExists(userId);
+
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && prefId == 'livability'
+          && isValidLivabilityWeights(incoming())
+          && incoming().updatedAt == request.time
+          && userWorkspaceExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && prefId == 'livability'
+          && isValidLivabilityWeights(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'waterCivic', 'commute', 'socialInfra', 'greenAqi', 'safety', 'updatedAt'
+          ])
+          && userWorkspaceExists(userId);
+
+        allow delete: if false;
+      }
+
+      // 4. Micro-Market Field Notes
+      match /microMarketNotes/{marketId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidMarketId(marketId)
+          && userWorkspaceExists(userId);
+
+        allow list: if isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidMarketId(marketId)
+          && isValidMicroMarketNote(incoming(), marketId)
+          && incoming().updatedAt == request.time
+          && userWorkspaceExists(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidMarketId(marketId)
+          && isValidMicroMarketNote(incoming(), marketId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().marketId == existing().marketId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['verdict', 'note', 'updatedAt'])
+          && userWorkspaceExists(userId);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidMarketId(marketId)
+          && existing().ownerId == request.auth.uid
+          && userWorkspaceExists(userId);
+      }
+    }
+  }
+}

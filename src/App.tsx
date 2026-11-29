@@ -1,0 +1,565 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, User } from 'firebase/auth';
+import { LogIn, LogOut } from 'lucide-react';
+import { ApartmentDrawer } from './components/ApartmentDrawer';
+import { ApartmentsTableView } from './components/ApartmentsTableView';
+import { BengaluruMap } from './components/BengaluruMap';
+import { InspectorPanel } from './components/InspectorPanel';
+import { MicroMarketsView } from './components/MicroMarketsView';
+import { SchemaWorkbenchView } from './components/SchemaWorkbenchView';
+import {
+  BENGALURU_MICRO_MARKETS,
+  DEFAULT_WEIGHTS,
+  findEnclosingMicroMarket,
+  STARTER_APARTMENTS,
+} from './data/bengaluruData';
+import {
+  auth,
+  createApartmentDoc,
+  deleteApartmentDoc,
+  ensureUserWorkspace,
+  saveLivabilityWeightsDoc,
+  saveMarketNoteDoc,
+  seedStarterApartmentsToCloud,
+  signInWithGoogle,
+  signOutUser,
+  subscribeApartments,
+  subscribeLivabilityWeights,
+  subscribeMarketNotes,
+  updateApartmentDoc,
+  updateApartmentStatusAndNotes,
+} from './lib/firebase';
+import {
+  ApartmentFormInput,
+  ApartmentStatus,
+  LivabilityWeights,
+  MapLayerMode,
+  MarketVerdict,
+  MicroMarketNote,
+  TrackedApartment,
+  WorkspaceView,
+} from './types/flatscout';
+
+function buildLocalStarterApartments(): TrackedApartment[] {
+  return STARTER_APARTMENTS.map((a) => ({
+    ...a,
+    ownerId: 'local-preview',
+  }));
+}
+
+export default function App() {
+  const [activeView, setActiveView] = useState<WorkspaceView>('map');
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [bannerError, setBannerError] = useState<string | null>(null);
+
+  // Domain state (Firestore-backed when signed in, local preview otherwise)
+  const [apartments, setApartments] = useState<TrackedApartment[]>(() =>
+    buildLocalStarterApartments()
+  );
+  const [loadingApartments, setLoadingApartments] = useState(false);
+
+  const [weights, setWeights] = useState<LivabilityWeights>(DEFAULT_WEIGHTS);
+  const [savedWeights, setSavedWeights] = useState<LivabilityWeights>(DEFAULT_WEIGHTS);
+  const [marketNotes, setMarketNotes] = useState<Record<string, MicroMarketNote>>({});
+
+  // Map & selection state
+  const [layerMode, setLayerMode] = useState<MapLayerMode>('composite');
+  const [selectedMarketId, setSelectedMarketId] = useState<string | null>('indiranagar');
+  const [selectedApartmentId, setSelectedApartmentId] = useState<string | null>(null);
+
+  // Add / Edit Apartment Drawer & Map Picking state
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [editingApartment, setEditingApartment] = useState<TrackedApartment | null>(null);
+  const [drawerInitialMarketId, setDrawerInitialMarketId] = useState<string | null>(null);
+  const [isPickingLocation, setIsPickingLocation] = useState(false);
+  const [pickedCoords, setPickedCoords] = useState<[number, number] | null>(null);
+  const [pickedMarketId, setPickedMarketId] = useState<string | null>(null);
+
+  const weightsDirty = useMemo(
+    () =>
+      weights.waterCivic !== savedWeights.waterCivic ||
+      weights.commute !== savedWeights.commute ||
+      weights.socialInfra !== savedWeights.socialInfra ||
+      weights.greenAqi !== savedWeights.greenAqi ||
+      weights.safety !== savedWeights.safety,
+    [weights, savedWeights]
+  );
+
+  // Observe Firebase Auth state
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  // Sync Firestore when signed in; reset to local preview on sign out
+  useEffect(() => {
+    if (!authReady) return;
+
+    if (!user) {
+      setApartments(buildLocalStarterApartments());
+      setWeights(DEFAULT_WEIGHTS);
+      setSavedWeights(DEFAULT_WEIGHTS);
+      setMarketNotes({});
+      setLoadingApartments(false);
+      return;
+    }
+
+    let cancelled = false;
+    let unsubApts: (() => void) | null = null;
+    let unsubWeights: (() => void) | null = null;
+    let unsubNotes: (() => void) | null = null;
+
+    setLoadingApartments(true);
+    setBannerError(null);
+
+    ensureUserWorkspace(user)
+      .then(async (wasCreated) => {
+        if (cancelled) return;
+        if (wasCreated) {
+          await seedStarterApartmentsToCloud(user.uid);
+        }
+        if (cancelled) return;
+
+        unsubApts = subscribeApartments(
+          user.uid,
+          (rows) => {
+            setApartments(rows);
+            setLoadingApartments(false);
+          },
+          (err) => {
+            setBannerError(err.message);
+            setLoadingApartments(false);
+          }
+        );
+
+        unsubWeights = subscribeLivabilityWeights(
+          user.uid,
+          (w) => {
+            if (w) {
+              setWeights(w);
+              setSavedWeights(w);
+            }
+          },
+          (err) => setBannerError(err.message)
+        );
+
+        unsubNotes = subscribeMarketNotes(
+          user.uid,
+          (notesMap) => setMarketNotes(notesMap),
+          (err) => setBannerError(err.message)
+        );
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setBannerError(
+            err instanceof Error ? err.message : 'Unable to initialize workspace.'
+          );
+          setLoadingApartments(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      unsubApts?.();
+      unsubWeights?.();
+      unsubNotes?.();
+    };
+  }, [authReady, user]);
+
+  const selectedMarket = useMemo(
+    () => BENGALURU_MICRO_MARKETS.find((m) => m.id === selectedMarketId) ?? null,
+    [selectedMarketId]
+  );
+
+  const selectedApartment = useMemo(
+    () => apartments.find((a) => a.id === selectedApartmentId) ?? null,
+    [apartments, selectedApartmentId]
+  );
+
+  const handleSignIn = async () => {
+    setAuthBusy(true);
+    setBannerError(null);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setBannerError(
+        err instanceof Error ? err.message : 'Google sign-in was cancelled.'
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      await signOutUser();
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSelectMarket = useCallback((marketId: string) => {
+    setSelectedApartmentId(null);
+    setSelectedMarketId(marketId);
+  }, []);
+
+  const handleSelectApartment = useCallback((apartmentId: string) => {
+    setSelectedApartmentId(apartmentId);
+    setApartments((prev) => {
+      const found = prev.find((a) => a.id === apartmentId);
+      if (found) setSelectedMarketId(found.microMarketId);
+      return prev;
+    });
+  }, []);
+
+  const handleOpenAddDrawer = (marketId?: string) => {
+    setEditingApartment(null);
+    setDrawerInitialMarketId(marketId ?? selectedMarketId ?? 'indiranagar');
+    setPickedCoords(null);
+    setPickedMarketId(null);
+    setDrawerOpen(true);
+  };
+
+  const handleOpenEditDrawer = (apartment: TrackedApartment) => {
+    setEditingApartment(apartment);
+    setPickedCoords(null);
+    setPickedMarketId(null);
+    setDrawerOpen(true);
+  };
+
+  const handleStartPickOnMap = () => {
+    setActiveView('map');
+    setDrawerOpen(false);
+    setIsPickingLocation(true);
+  };
+
+  const handlePickLocation = useCallback((lat: number, lng: number) => {
+    const enclosing = findEnclosingMicroMarket(lat, lng);
+    setPickedCoords([lat, lng]);
+    setPickedMarketId(enclosing.id);
+    setIsPickingLocation(false);
+    setDrawerOpen(true);
+  }, []);
+
+  const handleCancelPickLocation = useCallback(() => {
+    setIsPickingLocation(false);
+    setDrawerOpen(true);
+  }, []);
+
+  const handleSubmitApartment = async (
+    input: ApartmentFormInput,
+    editingId?: string
+  ) => {
+    if (user) {
+      if (editingId) {
+        await updateApartmentDoc(user.uid, editingId, input);
+        setSelectedApartmentId(editingId);
+      } else {
+        const newId = await createApartmentDoc(user.uid, input);
+        setSelectedApartmentId(newId);
+        setSelectedMarketId(input.microMarketId);
+      }
+      return;
+    }
+
+    // Local preview update
+    if (editingId) {
+      setApartments((prev) =>
+        prev.map((a) => (a.id === editingId ? { ...a, ...input } : a))
+      );
+      setSelectedApartmentId(editingId);
+    } else {
+      const newApt: TrackedApartment = {
+        ...input,
+        id: `local_${Date.now()}`,
+        ownerId: 'local-preview',
+      };
+      setApartments((prev) => [newApt, ...prev]);
+      setSelectedApartmentId(newApt.id);
+      setSelectedMarketId(input.microMarketId);
+    }
+  };
+
+  const handleQuickUpdateApartment = async (
+    apartmentId: string,
+    status: ApartmentStatus,
+    notes: string
+  ) => {
+    if (user) {
+      await updateApartmentStatusAndNotes(user.uid, apartmentId, status, notes);
+      return;
+    }
+    setApartments((prev) =>
+      prev.map((a) => (a.id === apartmentId ? { ...a, status, notes } : a))
+    );
+  };
+
+  const handleDeleteApartment = async (apartmentId: string) => {
+    if (user) {
+      await deleteApartmentDoc(user.uid, apartmentId);
+    } else {
+      setApartments((prev) => prev.filter((a) => a.id !== apartmentId));
+    }
+    if (selectedApartmentId === apartmentId) {
+      setSelectedApartmentId(null);
+    }
+  };
+
+  const handleSaveWeights = async () => {
+    if (user) {
+      await saveLivabilityWeightsDoc(user.uid, weights);
+      setSavedWeights(weights);
+    } else {
+      setSavedWeights(weights);
+    }
+  };
+
+  const handleSaveMarketNote = async (
+    marketId: string,
+    verdict: MarketVerdict,
+    note: string
+  ) => {
+    if (user) {
+      await saveMarketNoteDoc(user.uid, marketId, verdict, note);
+      return;
+    }
+    setMarketNotes((prev) => ({
+      ...prev,
+      [marketId]: {
+        marketId,
+        ownerId: 'local-preview',
+        verdict,
+        note,
+      },
+    }));
+  };
+
+  const handleSeedStarter = async () => {
+    if (user) {
+      await seedStarterApartmentsToCloud(user.uid);
+    } else {
+      setApartments(buildLocalStarterApartments());
+    }
+  };
+
+  const navItems: { id: WorkspaceView; label: string }[] = [
+    { id: 'map', label: 'Explore Map' },
+    { id: 'apartments', label: 'Apartments' },
+    { id: 'markets', label: 'Micro-Markets' },
+    { id: 'schema', label: 'PostGIS Schema' },
+  ];
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+      {/* Strict 3-Zone Top Bar Contract */}
+      <header className="h-14 px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0 z-30">
+        {/* Zone 1: Single-line wordmark */}
+        <button
+          type="button"
+          onClick={() => setActiveView('map')}
+          className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          FlatScout
+        </button>
+
+        {/* Zone 2: 4 clean single-line text nav links */}
+        <nav
+          className="flex items-center gap-6 overflow-x-auto"
+          aria-label="Primary workspace navigation"
+        >
+          {navItems.map((item) => {
+            const active = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveView(item.id)}
+                className={`relative py-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  active
+                    ? 'text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {item.label}
+                {active && (
+                  <span className="absolute inset-x-0 bottom-0 h-0.5 bg-teal-700" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Zone 3: Single primary action */}
+        <div className="shrink-0">
+          <button
+            type="button"
+            onClick={() => handleOpenAddDrawer()}
+            className="px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Track Apartment
+          </button>
+        </div>
+      </header>
+
+      {/* Secondary Workspace Context & Account Strip */}
+      <div className="px-6 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 shrink-0">
+        <div className="flex items-center gap-2 tabular-nums">
+          <span className="font-medium text-slate-800">Bengaluru Metro</span>
+          <span aria-hidden="true">·</span>
+          <span>10 Micro-Markets</span>
+          <span aria-hidden="true">·</span>
+          <span>{apartments.length} Ready-to-Move Units</span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {user ? (
+            <>
+              <span className="text-slate-700 truncate max-w-[200px]">
+                {user.displayName || user.email}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                /
+              </span>
+              <button
+                type="button"
+                disabled={authBusy}
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 font-medium text-slate-600 hover:text-slate-900 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign out</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={authBusy}
+              onClick={handleSignIn}
+              className="inline-flex items-center gap-1.5 font-medium text-teal-800 hover:text-teal-950 transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>{authBusy ? 'Signing in...' : 'Sign in with Google to save changes'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Inline Error Banner (if any auth/sync error occurs) */}
+      {bannerError && (
+        <div className="px-6 py-2.5 bg-rose-50 border-b border-rose-200 flex items-center justify-between gap-4 text-xs text-rose-800">
+          <span className="truncate">{bannerError}</span>
+          <button
+            type="button"
+            onClick={() => setBannerError(null)}
+            className="font-medium underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Active Workspace Viewport */}
+      <main className="flex-1 flex flex-col min-h-0">
+        {activeView === 'map' && (
+          <div className="flex-1 flex flex-col lg:flex-row min-h-[calc(100vh-92px)] lg:h-[calc(100vh-92px)]">
+            <BengaluruMap
+              apartments={apartments}
+              weights={weights}
+              layerMode={layerMode}
+              onLayerModeChange={setLayerMode}
+              selectedMarketId={selectedMarketId}
+              selectedApartmentId={selectedApartmentId}
+              onSelectMarket={handleSelectMarket}
+              onSelectApartment={handleSelectApartment}
+              isPickingLocation={isPickingLocation}
+              pickedCoords={pickedCoords}
+              onPickLocation={handlePickLocation}
+              onCancelPickLocation={handleCancelPickLocation}
+            />
+            <InspectorPanel
+              selectedMarket={selectedMarket}
+              selectedApartment={selectedApartment}
+              apartments={apartments}
+              weights={weights}
+              onChangeWeights={setWeights}
+              onSaveWeights={handleSaveWeights}
+              weightsDirty={weightsDirty}
+              marketNotes={marketNotes}
+              onSaveMarketNote={handleSaveMarketNote}
+              onSelectMarket={handleSelectMarket}
+              onSelectApartment={handleSelectApartment}
+              onQuickUpdateApartment={handleQuickUpdateApartment}
+              onEditApartment={handleOpenEditDrawer}
+              onDeleteApartment={handleDeleteApartment}
+              onOpenAddForMarket={(mId) => handleOpenAddDrawer(mId)}
+              isSignedIn={Boolean(user)}
+            />
+          </div>
+        )}
+
+        {activeView === 'apartments' && (
+          <div className="flex-1 overflow-y-auto">
+            <ApartmentsTableView
+              apartments={apartments}
+              weights={weights}
+              loading={loadingApartments}
+              onInspectOnMap={(aptId) => {
+                handleSelectApartment(aptId);
+                setActiveView('map');
+              }}
+              onEditApartment={handleOpenEditDrawer}
+              onOpenAdd={() => handleOpenAddDrawer()}
+              onSeedStarter={handleSeedStarter}
+              canSeedStarter={Boolean(user)}
+            />
+          </div>
+        )}
+
+        {activeView === 'markets' && (
+          <div className="flex-1 overflow-y-auto">
+            <MicroMarketsView
+              apartments={apartments}
+              weights={weights}
+              onChangeWeights={setWeights}
+              onSaveWeights={handleSaveWeights}
+              weightsDirty={weightsDirty}
+              isSignedIn={Boolean(user)}
+              marketNotes={marketNotes}
+              onOpenMarketOnMap={(mId) => {
+                handleSelectMarket(mId);
+                setActiveView('map');
+              }}
+            />
+          </div>
+        )}
+
+        {activeView === 'schema' && (
+          <div className="flex-1 overflow-y-auto">
+            <SchemaWorkbenchView />
+          </div>
+        )}
+      </main>
+
+      {/* Slide-Over Add/Edit Apartment Drawer */}
+      <ApartmentDrawer
+        open={drawerOpen}
+        editingApartment={editingApartment}
+        initialMarketId={drawerInitialMarketId}
+        pickedCoords={pickedCoords}
+        pickedMarketId={pickedMarketId}
+        onStartPickOnMap={handleStartPickOnMap}
+        onClose={() => {
+          setDrawerOpen(false);
+          setEditingApartment(null);
+        }}
+        onSubmit={handleSubmitApartment}
+      />
+    </div>
+  );
+}
