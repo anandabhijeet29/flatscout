@@ -224,21 +224,22 @@ export function MicroMarketsView({
                         </span>
                         <div className="text-xs text-slate-500">{band.label}</div>
                       </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.waterCivic.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.commute.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.socialInfra.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.greenAqi.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.safety.toFixed(1)}
-                      </td>
+                      {/* Pillar cells carry a light band tint so weak pillars
+                          stand out when scanning; the number stays the
+                          primary signal (colour is never the only cue). */}
+                      {PILLAR_KEYS.map((key) => {
+                        const value = market.scores[key];
+                        const cellBand = getScoreBand(value);
+                        return (
+                          <td
+                            key={key}
+                            className={`py-3 px-2.5 text-right font-mono font-medium tabular-nums ${cellBand.textClass}`}
+                            style={{ backgroundColor: `${cellBand.hex}14` }}
+                          >
+                            {value.toFixed(1)}
+                          </td>
+                        );
+                      })}
                       <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
                         {market.bwssbCauveryPct}%
                       </td>
