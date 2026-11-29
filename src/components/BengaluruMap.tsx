@@ -89,9 +89,11 @@ const BASEMAP_TILES: Record<BasemapStyle, BasemapSpec> = {
 // Stadia answers unauthorised requests with an HTTP 401 *image*, which Leaflet
 // renders without firing `tileerror`. Probe one tile per session (Stadia sends
 // CORS headers) so an unregistered domain falls back to the keyless OSM layer.
+// `no-store` matters: tiles are cached for a long time without `Vary: Origin`,
+// so a 200 cached from another origin (e.g. localhost) would mask a 401 here.
 let stadiaProbe: Promise<boolean> | null = null;
 function isStadiaAvailable(): Promise<boolean> {
-  stadiaProbe ??= fetch(stadiaTileUrl('osm_bright', '0/0/0'))
+  stadiaProbe ??= fetch(stadiaTileUrl('osm_bright', '0/0/0'), { cache: 'no-store' })
     .then((res) => res.ok)
     .catch(() => false);
   return stadiaProbe;
