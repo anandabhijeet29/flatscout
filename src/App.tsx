@@ -343,9 +343,9 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="min-h-screen md:h-dvh flex flex-col bg-slate-50 text-slate-900">
       {/* Strict 3-Zone Top Bar Contract */}
-      <header className="h-14 px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-8 shrink-0 z-30">
+      <header className="min-h-14 md:h-14 px-4 md:px-6 pt-3 md:pt-0 bg-white border-b border-slate-200 flex flex-wrap md:flex-nowrap items-center justify-between gap-x-8 shrink-0 z-30">
         {/* Zone 1: Single-line wordmark */}
         <button
           type="button"
@@ -355,9 +355,10 @@ export default function App() {
           FlatScout
         </button>
 
-        {/* Zone 2: 4 clean single-line text nav links */}
+        {/* Zone 2: section tabs. Below md they get their own full-width row
+            so all three stay visible instead of scrolling behind the CTA. */}
         <nav
-          className="flex items-center gap-6 overflow-x-auto"
+          className="order-last md:order-none w-full md:w-auto mt-1 md:mt-0 flex items-center justify-around md:justify-start gap-6"
           aria-label="Primary workspace navigation"
         >
           {navItems.map((item) => {
@@ -367,7 +368,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveView(item.id)}
-                className={`relative py-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`relative py-3 md:py-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'text-slate-900'
                     : 'text-slate-600 hover:text-slate-900'
@@ -479,7 +480,7 @@ export default function App() {
       {/* Active Workspace Viewport */}
       <main className="flex-1 flex flex-col min-h-0">
         {activeView === 'map' && (
-          <div className="flex-1 flex flex-col md:flex-row md:h-[calc(100vh-92px)]">
+          <div className="flex-1 flex flex-col md:flex-row md:min-h-0">
             <BengaluruMap
               apartments={apartments}
               groundedPins={groundedPins}

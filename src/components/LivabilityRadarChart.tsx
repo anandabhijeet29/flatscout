@@ -70,7 +70,7 @@ export function LivabilityRadarChart({
               dataKey="pillar"
               tick={{
                 fill: '#334155',
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 500,
               }}
             />
@@ -78,11 +78,9 @@ export function LivabilityRadarChart({
               angle={90}
               domain={[0, 10]}
               tickCount={6}
-              tick={{
-                fill: '#94a3b8',
-                fontSize: 9,
-                fontFamily: 'IBM Plex Mono, monospace',
-              }}
+              // 9px radius ticks collided with the top pillar label; exact
+              // values are in the score bars directly below the chart.
+              tick={false}
               axisLine={false}
             />
             <Radar
@@ -115,7 +113,7 @@ export function LivabilityRadarChart({
                 return (
                   <div className="bg-slate-900 text-slate-50 border border-slate-700 rounded-md px-3 py-2 shadow-lg text-xs">
                     <div className="font-semibold text-white">{row.fullLabel}</div>
-                    <div className="mt-1 font-mono tabular-nums space-y-0.5 text-[11px]">
+                    <div className="mt-1 font-mono tabular-nums space-y-0.5 text-xs">
                       <div className="flex items-center justify-between gap-4">
                         <span className="text-slate-300">{market.name.split(' (')[0]}</span>
                         <span className="font-semibold text-white">
@@ -123,13 +121,13 @@ export function LivabilityRadarChart({
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-slate-400">Bengaluru Avg</span>
+                        <span className="text-slate-500">Bengaluru Avg</span>
                         <span className="text-slate-300">
                           {row.cityAvg.toFixed(1)} ({deltaStr})
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-slate-400">Active Weight</span>
+                        <span className="text-slate-500">Active Weight</span>
                         <span className="text-teal-300">{row.weight}%</span>
                       </div>
                     </div>
@@ -142,7 +140,7 @@ export function LivabilityRadarChart({
       </div>
 
       {/* Compact Unboxed Legend */}
-      <div className="flex items-center justify-center gap-5 text-[11px] text-slate-500">
+      <div className="flex items-center justify-center gap-5 text-xs text-slate-500">
         <span className="inline-flex items-center gap-1.5">
           <span
             className="w-3 h-0.5 inline-block"

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Crosshair, X } from 'lucide-react';
 import {
   BHK_OPTIONS,
@@ -58,10 +58,10 @@ export function ApartmentDrawer({
   const [builder, setBuilder] = useState('');
   const [lat, setLat] = useState(defaultMarket.center[0].toFixed(5));
   const [lng, setLng] = useState(defaultMarket.center[1].toFixed(5));
-  const [priceCr, setPriceCr] = useState('1.85');
-  const [sqft, setSqft] = useState('1620');
+  const [priceCr, setPriceCr] = useState('');
+  const [sqft, setSqft] = useState('');
   const [bhk, setBhk] = useState<BhkOption>('3 BHK');
-  const [possessionYear, setPossessionYear] = useState('2021');
+  const [possessionYear, setPossessionYear] = useState('');
   const [reraId, setReraId] = useState('');
   const [ocStatus, setOcStatus] = useState<OcStatus>('unknown');
   const [ocEvidenceUrl, setOcEvidenceUrl] = useState('');
@@ -97,10 +97,10 @@ export function ApartmentDrawer({
       setBuilder('');
       setLat(m.center[0].toFixed(5));
       setLng(m.center[1].toFixed(5));
-      setPriceCr('1.85');
-      setSqft('1620');
+      setPriceCr('');
+      setSqft('');
       setBhk('3 BHK');
-      setPossessionYear('2021');
+      setPossessionYear('');
       setReraId('');
       setOcStatus('unknown');
       setOcEvidenceUrl('');
@@ -158,6 +158,24 @@ export function ApartmentDrawer({
   const detectedMarket =
     detectedMarketId ? markets.find((m) => m.id === detectedMarketId) ?? null : null;
   const checkingMarket = detectedMarketId === undefined;
+
+  // Dialog behaviour: Escape closes, and focus moves into the panel on open
+  // so keyboard and screen-reader users land in the form, not behind it.
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => opener?.focus?.();
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose, submitting]);
 
   if (!open) return null;
 
@@ -252,10 +270,17 @@ export function ApartmentDrawer({
 
   return (
     <div className="fixed inset-0 z-[1200] flex justify-end bg-slate-900/35 backdrop-blur-[1px]">
-      <div className="w-full max-w-md bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="apartment-drawer-title"
+        tabIndex={-1}
+        className="w-full max-w-md bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col focus:outline-none"
+      >
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 id="apartment-drawer-title" className="text-base font-semibold text-slate-900">
               {editingApartment ? 'Edit Tracked Apartment' : 'Track Ready-to-Move Apartment'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -272,7 +297,7 @@ export function ApartmentDrawer({
           </button>
         </div>
 
-        <form onSubmit={handleFormSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
+        <form onSubmit={handleFormSubmit} className="flex-1 min-h-0 overflow-y-auto px-6 pt-5 space-y-4">
           {error && (
             <div className="p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg">
               {error}
@@ -355,7 +380,7 @@ export function ApartmentDrawer({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="apt-lat" className="block text-[11px] text-slate-500 mb-1">
+                  <label htmlFor="apt-lat" className="block text-xs text-slate-500 mb-1">
                     Latitude
                   </label>
                   <input
@@ -369,7 +394,7 @@ export function ApartmentDrawer({
                   />
                 </div>
                 <div>
-                  <label htmlFor="apt-lng" className="block text-[11px] text-slate-500 mb-1">
+                  <label htmlFor="apt-lng" className="block text-xs text-slate-500 mb-1">
                     Longitude
                   </label>
                   <input
@@ -384,14 +409,14 @@ export function ApartmentDrawer({
                 </div>
               </div>
               {checkingMarket ? (
-                <p className="text-[11px] text-slate-500">Checking which micro-market this is in…</p>
+                <p className="text-xs text-slate-500">Checking which micro-market this is in…</p>
               ) : detectedMarket ? (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Inside <span className="font-medium text-slate-700">{detectedMarket.name}</span>.
                   The micro-market follows the pin.
                 </p>
               ) : (
-                <p className="text-[11px] text-amber-800">
+                <p className="text-xs text-amber-800">
                   This point is outside every covered micro-market. It will be saved as
                   unmapped and won't get a livability score.
                 </p>
@@ -410,6 +435,7 @@ export function ApartmentDrawer({
                   min="0.2"
                   max="50"
                   required
+                  placeholder="e.g. 1.85"
                   value={priceCr}
                   onChange={(e) => setPriceCr(e.target.value)}
                   className="w-full h-9 px-2.5 text-sm font-mono tabular-nums text-slate-900 border border-slate-200 rounded-lg"
@@ -425,6 +451,7 @@ export function ApartmentDrawer({
                   min="300"
                   max="15000"
                   required
+                  placeholder="e.g. 1620"
                   value={sqft}
                   onChange={(e) => setSqft(e.target.value)}
                   className="w-full h-9 px-2.5 text-sm font-mono tabular-nums text-slate-900 border border-slate-200 rounded-lg"
@@ -477,6 +504,7 @@ export function ApartmentDrawer({
                   min={MIN_POSSESSION_YEAR}
                   max={maxYear}
                   required
+                  placeholder="e.g. 2019"
                   value={possessionYear}
                   onChange={(e) => setPossessionYear(e.target.value)}
                   className="w-full h-9 px-2.5 text-sm font-mono tabular-nums text-slate-900 border border-slate-200 rounded-lg"
@@ -538,7 +566,7 @@ export function ApartmentDrawer({
               {ocStatus !== 'unknown' && (
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor="apt-oc-date" className="block text-[11px] text-slate-500 mb-1">
+                    <label htmlFor="apt-oc-date" className="block text-xs text-slate-500 mb-1">
                       Checked on
                     </label>
                     <input
@@ -551,7 +579,7 @@ export function ApartmentDrawer({
                     />
                   </div>
                   <div className="col-span-2">
-                    <label htmlFor="apt-oc-url" className="block text-[11px] text-slate-500 mb-1">
+                    <label htmlFor="apt-oc-url" className="block text-xs text-slate-500 mb-1">
                       Evidence link {ocStatus === 'received' ? '(required)' : '(optional)'}
                     </label>
                     <input
@@ -567,7 +595,7 @@ export function ApartmentDrawer({
                   </div>
                 </div>
               )}
-              <p className="text-[11px] text-slate-500">
+              <p className="text-xs text-slate-500">
                 Khata type is checked separately; this records OC only.
               </p>
             </fieldset>
@@ -588,7 +616,7 @@ export function ApartmentDrawer({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+          <div className="sticky bottom-0 -mx-6 px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}

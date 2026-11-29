@@ -9,6 +9,7 @@ import {
   WEIGHT_PRESETS,
 } from '../data/bengaluruData';
 import { useMicroMarkets } from '../lib/markets';
+import { isSupabaseConfigured } from '../lib/supabase';
 import {
   LivabilityWeights,
   MicroMarketNote,
@@ -140,7 +141,7 @@ export function MicroMarketsView({
                   }
                   className="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-teal-700"
                 />
-                <p className="text-[11px] text-slate-500 leading-snug">
+                <p className="text-xs text-slate-500 leading-snug">
                   {PILLAR_META[key].description}
                 </p>
               </div>
@@ -165,11 +166,11 @@ export function MicroMarketsView({
                 {saving ? 'Saving...' : 'Save Profile'}
               </button>
             </div>
-          ) : (
+          ) : isSupabaseConfigured ? (
             <p className="pt-3 border-t border-slate-200 text-xs text-slate-500">
-              Sign in with Google from the workspace bar to persist custom weight profiles across sessions.
+              Sign in with an email link (top right) to save weight profiles across sessions.
             </p>
-          )}
+          ) : null}
         </section>
 
         {/* Ranked Scorecard Table */}
@@ -177,7 +178,7 @@ export function MicroMarketsView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-600">
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
                   <th className="py-2.5 pl-5 pr-2">Rank &amp; Micro-Market</th>
                   <th className="py-2.5 px-2.5 text-right">Composite</th>
                   <th className="py-2.5 px-2.5 text-right">Water</th>
@@ -201,7 +202,7 @@ export function MicroMarketsView({
                     >
                       <td className="py-3 pl-5 pr-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-slate-400 tabular-nums w-5">
+                          <span className="font-mono text-slate-500 tabular-nums w-5">
                             {String(idx + 1).padStart(2, '0')}
                           </span>
                           <div>
@@ -209,7 +210,7 @@ export function MicroMarketsView({
                               <span>{market.name}</span>
                               <ArrowUpRight className="w-3 h-3 text-slate-400" />
                             </div>
-                            <div className="text-[11px] text-slate-500">
+                            <div className="text-xs text-slate-500">
                               {market.zone} · AQI {market.avgAqi} · {unitCount}{' '}
                               {unitCount === 1 ? 'unit' : 'units'}
                               {note?.verdict ? ` · ${note.verdict}` : ''}
@@ -221,23 +222,24 @@ export function MicroMarketsView({
                         <span className={`font-mono font-semibold tabular-nums ${band.textClass}`}>
                           {composite.toFixed(1)}
                         </span>
-                        <div className="text-[10px] text-slate-400">{band.label}</div>
+                        <div className="text-xs text-slate-500">{band.label}</div>
                       </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.waterCivic.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.commute.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.socialInfra.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.greenAqi.toFixed(1)}
-                      </td>
-                      <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.scores.safety.toFixed(1)}
-                      </td>
+                      {/* Pillar cells carry a light band tint so weak pillars
+                          stand out when scanning; the number stays the
+                          primary signal (colour is never the only cue). */}
+                      {PILLAR_KEYS.map((key) => {
+                        const value = market.scores[key];
+                        const cellBand = getScoreBand(value);
+                        return (
+                          <td
+                            key={key}
+                            className={`py-3 px-2.5 text-right font-mono font-medium tabular-nums ${cellBand.textClass}`}
+                            style={{ backgroundColor: `${cellBand.hex}14` }}
+                          >
+                            {value.toFixed(1)}
+                          </td>
+                        );
+                      })}
                       <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
                         {market.bwssbCauveryPct}%
                       </td>

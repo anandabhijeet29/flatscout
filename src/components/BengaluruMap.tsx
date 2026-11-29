@@ -101,6 +101,9 @@ function isStadiaAvailable(): Promise<boolean> {
 
 const BENGALURU_CENTER: [number, number] = [12.978, 77.632];
 const DEFAULT_ZOOM = 11;
+// Below this zoom, apartments render as small dots so the micro-market
+// name + score labels stay readable; price pills appear once zoomed in.
+const PRICE_PIN_MIN_ZOOM = 13;
 
 const NAMMA_METRO_PURPLE: [number, number][] = [
   [12.9212, 77.4982],
@@ -211,7 +214,8 @@ export function BengaluruMap({
   const pickMarkerRef = useRef<L.CircleMarker | null>(null);
   const hasMountedSelectionRef = useRef(false);
 
-  const [basemap, setBasemap] = useState<BasemapStyle>('streets');
+  const [basemap, setBasemap] = useState<BasemapStyle>('minimal');
+  const [showPricePins, setShowPricePins] = useState(DEFAULT_ZOOM >= PRICE_PIN_MIN_ZOOM);
   const [showZones, setShowZones] = useState(true);
   const [showTransit, setShowTransit] = useState(true);
   const [showGroundedPois, setShowGroundedPois] = useState(true);
@@ -244,6 +248,10 @@ export function BengaluruMap({
     polygonLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
+
+    map.on('zoomend', () => {
+      setShowPricePins(map.getZoom() >= PRICE_PIN_MIN_ZOOM);
+    });
 
     map.on('click', (e: L.LeafletMouseEvent) => {
       if (isPickingRef.current) {
@@ -413,10 +421,10 @@ export function BengaluruMap({
       const tooltipHtml = `
         <div style="min-width:170px">
           <div style="font-weight:600;font-size:12px;margin-bottom:2px">${escapeHtml(market.name)}</div>
-          <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#cbd5e1">
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#cbd5e1">
             ${escapeHtml(activeLabel)}: <strong style="color:#ffffff">${score.toFixed(1)} / 10</strong> (${band.label})
           </div>
-          <div style="font-size:11px;color:#94a3b8;margin-top:2px">
+          <div style="font-size:12px;color:#94a3b8;margin-top:2px">
             Cauvery ${market.bwssbCauveryPct}% · AQI ${market.avgAqi} · ₹${market.medianPricePerSqft.toLocaleString('en-IN')}/sqft
           </div>
         </div>
@@ -459,10 +467,10 @@ export function BengaluruMap({
       const shortName = market.name.split(' (')[0].split(' /')[0];
       const labelIcon = L.divIcon({
         className: 'flatscout-zone-label',
-        iconSize: [128, 30],
-        iconAnchor: [64, 15],
+        iconSize: [200, 30],
+        iconAnchor: [100, 15],
         html: `
-          <div style="
+          <div style="display:flex;justify-content:center;align-items:center;height:30px;pointer-events:none"><div style="
             display:inline-flex;
             align-items:center;
             gap:5px;
@@ -476,24 +484,26 @@ export function BengaluruMap({
           ">
             <span style="
               font-family:'Plus Jakarta Sans',sans-serif;
-              font-size:10px;
+              font-size:12px;
               font-weight:700;
               color:#0f172a;
             ">${escapeHtml(shortName)}</span>
             <span style="
               font-family:'IBM Plex Mono',monospace;
-              font-size:10px;
+              font-size:12px;
               font-weight:600;
               color:${band.hex};
             ">${score.toFixed(1)}</span>
-          </div>
+          </div></div>
         `,
       });
 
+      // Above unselected apartment markers (100) so names stay readable;
+      // non-interactive, so clicks still reach the markers underneath.
       L.marker(market.center, {
         icon: labelIcon,
         interactive: false,
-        zIndexOffset: -50,
+        zIndexOffset: 300,
       }).addTo(group);
     });
   }, [markets, showZones, layerMode, weights, selectedMarketId, onSelectMarket]);
@@ -539,7 +549,7 @@ export function BengaluruMap({
 
       marker.bindTooltip(
         `<div style="font-weight:600;font-size:12px">${escapeHtml(pin.name)}</div>
-         <div style="font-size:11px;color:#cbd5e1">${escapeHtml(style.label)}${pin.detail ? ` · ${escapeHtml(pin.detail.slice(0, 90))}` : ''}</div>`,
+         <div style="font-size:12px;color:#cbd5e1">${escapeHtml(style.label)}${pin.detail ? ` · ${escapeHtml(pin.detail.slice(0, 90))}` : ''}</div>`,
         {
           direction: 'top',
           offset: [0, -10],
@@ -554,7 +564,7 @@ export function BengaluruMap({
       marker.bindPopup(
         `<div style="max-width:220px;font-family:'DM Sans',sans-serif">
            <div style="font-weight:700;font-size:12px;color:#0f172a">${escapeHtml(pin.name)}</div>
-           <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.4">${escapeHtml(pin.detail || style.label)}</div>
+           <div style="font-size:12px;color:#475569;margin-top:3px;line-height:1.4">${escapeHtml(pin.detail || style.label)}</div>
            ${safeLink}
          </div>`
       );
@@ -591,11 +601,28 @@ export function BengaluruMap({
           : '#0f172a';
 
       const borderColor = isSelected ? '#0f766e' : '#0f172a';
+      const priceLabel = `₹${apt.priceCr.toFixed(2)}Cr`;
 
-      const icon = L.divIcon({
+      const icon = !showPricePins && !isSelected
+        ? L.divIcon({
+            className: 'flatscout-apt-dot',
+            iconSize: [14, 14],
+            iconAnchor: [7, 7],
+            html: `
+              <div style="
+                width:14px;
+                height:14px;
+                border-radius:9999px;
+                background:${bg};
+                border:2px solid ${bg === '#ffffff' ? '#0f172a' : '#ffffff'};
+                box-shadow:0 1px 4px rgba(15,23,42,0.35);
+              "></div>
+            `,
+          })
+        : L.divIcon({
         className: 'flatscout-apt-pin',
-        iconSize: [74, 28],
-        iconAnchor: [37, 14],
+        iconSize: [84, 28],
+        iconAnchor: [42, 14],
         html: `
           <div style="
             display:inline-flex;
@@ -608,17 +635,17 @@ export function BengaluruMap({
             color:${textColor};
             border:${isSelected ? '2px' : '1.5px'} solid ${borderColor};
             font-family:'IBM Plex Mono',monospace;
-            font-size:11px;
+            font-size:12px;
             font-weight:600;
             white-space:nowrap;
             box-shadow:${isSelected ? '0 4px 12px rgba(15,23,42,0.32)' : '0 2px 6px rgba(15,23,42,0.16)'};
             transform:${isSelected ? 'scale(1.08)' : 'scale(1)'};
             transition:transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
           ">
-            ₹${apt.priceCr.toFixed(2)}Cr
+            ${priceLabel}
           </div>
         `,
-      });
+          });
 
       const marker = L.marker([apt.lat, apt.lng], {
         icon,
@@ -627,7 +654,7 @@ export function BengaluruMap({
 
       marker.bindTooltip(
         `<div style="font-weight:600;font-size:12px">${escapeHtml(apt.name)}</div>
-         <div style="font-size:11px;color:#cbd5e1">${escapeHtml(apt.bhk)} · ${apt.sqft.toLocaleString('en-IN')} sq ft · ${escapeHtml(apt.status)}</div>`,
+         <div style="font-size:12px;color:#cbd5e1">${priceLabel} · ${escapeHtml(apt.bhk)} · ${apt.sqft.toLocaleString('en-IN')} sq ft · ${escapeHtml(apt.status)}</div>`,
         {
           direction: 'top',
           offset: [0, -10],
@@ -643,7 +670,7 @@ export function BengaluruMap({
 
       marker.addTo(group);
     });
-  }, [apartments, selectedApartmentId, onSelectApartment]);
+  }, [apartments, selectedApartmentId, onSelectApartment, showPricePins]);
 
   // Smoothly pan to selected apartment or micro-market on user interaction
   useEffect(() => {
@@ -763,7 +790,7 @@ export function BengaluruMap({
                       key={style}
                       type="button"
                       onClick={() => setBasemap(style)}
-                      className={`py-1 text-[11px] font-medium rounded transition-colors ${
+                      className={`py-1 text-xs font-medium rounded transition-colors ${
                         basemap === style
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -814,18 +841,18 @@ export function BengaluruMap({
       <div className="absolute bottom-5 left-4 z-[400] flex items-end gap-2 max-w-[calc(100%-5rem)]">
         <div className="bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg px-3.5 py-2.5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-1.5">
-            <span className="text-[11px] font-semibold text-slate-800">
+            <span className="text-xs font-semibold text-slate-800">
               {layerMode === 'composite'
                 ? 'Weighted Livability (0–10)'
                 : `${PILLAR_META[layerMode].label} (0–10)`}
             </span>
             {showGroundedPois && groundedPins.length > 0 && groundedSourceLabel && (
-              <span className="text-[10px] font-medium text-teal-800">
+              <span className="text-xs font-medium text-teal-800">
                 {groundedPins.length} Google Maps pins · {groundedSourceLabel}
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px] text-slate-600 tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-slate-600 tabular-nums">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-emerald-700/75 border border-emerald-700" />
               <span>8.2+ High</span>

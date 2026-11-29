@@ -269,7 +269,7 @@ export function InspectorPanel({
                       href={selectedApartment.ocEvidenceUrl}
                       target="_blank"
                       rel="noopener noreferrer nofollow"
-                      className="mt-0.5 inline-block text-[11px] text-teal-800 underline break-all"
+                      className="mt-0.5 inline-block text-xs text-teal-800 underline break-all"
                     >
                       OC evidence
                     </a>
@@ -283,14 +283,14 @@ export function InspectorPanel({
                 </div>
                 <div>
                   <div className="text-slate-500">Coordinates</div>
-                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-slate-700">
+                  <div className="mt-0.5 font-mono text-xs tabular-nums text-slate-700">
                     {selectedApartment.lat.toFixed(4)}, {selectedApartment.lng.toFixed(4)}
                   </div>
                 </div>
                 {selectedApartment.reraId && (
                   <div className="col-span-2">
                     <div className="text-slate-500">RERA Reference</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-slate-700 break-all">
+                    <div className="mt-0.5 font-mono text-xs text-slate-700 break-all">
                       {selectedApartment.reraId}
                     </div>
                   </div>
@@ -429,7 +429,7 @@ export function InspectorPanel({
                   <button
                     type="button"
                     onClick={() => setLiveIntelTab('search')}
-                    className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                       liveIntelTab === 'search'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -440,7 +440,7 @@ export function InspectorPanel({
                   <button
                     type="button"
                     onClick={() => setLiveIntelTab('maps')}
-                    className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                    className={`px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                       liveIntelTab === 'maps'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
@@ -495,13 +495,13 @@ export function InspectorPanel({
                     <div className={`text-2xl font-bold font-mono tabular-nums ${band.textClass}`}>
                       {composite.toFixed(1)}
                     </div>
-                    <div className="text-[11px] font-medium text-slate-500">
+                    <div className="text-xs font-medium text-slate-500">
                       {band.label} Livability
                     </div>
                   </div>
                 </div>
 
-                <p className="mt-3 text-xs text-slate-600 leading-relaxed">
+                <p className="mt-3 text-sm text-slate-600 leading-relaxed">
                   {selectedMarket.summary}
                 </p>
 
@@ -534,7 +534,7 @@ export function InspectorPanel({
                   <h3 className="text-xs font-semibold text-slate-900">
                     5-Pillar Scorecard
                   </h3>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Score · Weight
                   </span>
                 </div>
@@ -551,7 +551,7 @@ export function InspectorPanel({
                           </span>
                           <span className="font-mono tabular-nums text-slate-900">
                             <span className="font-semibold">{val.toFixed(1)}</span>
-                            <span className="text-slate-400"> · {weights[key]}%</span>
+                            <span className="text-slate-500"> · {weights[key]}%</span>
                           </span>
                         </div>
                         <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -564,11 +564,11 @@ export function InspectorPanel({
                     );
                   })}
                 </div>
-                <p className="pt-1 text-xs text-slate-600 leading-relaxed">
+                <p className="pt-1 text-sm text-slate-600 leading-relaxed">
                   <span className="font-medium text-slate-800">Transit: </span>
                   {selectedMarket.metroAccess}
                 </p>
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-sm text-slate-600 leading-relaxed">
                   <span className="font-medium text-slate-800">Civic check: </span>
                   {selectedMarket.civicNotes}
                 </p>
@@ -584,7 +584,7 @@ export function InspectorPanel({
                     <button
                       type="button"
                       onClick={() => setLiveIntelTab('search')}
-                      className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      className={`px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                         liveIntelTab === 'search'
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -595,7 +595,7 @@ export function InspectorPanel({
                     <button
                       type="button"
                       onClick={() => setLiveIntelTab('maps')}
-                      className={`px-2 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap ${
+                      className={`px-2 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap ${
                         liveIntelTab === 'maps'
                           ? 'bg-white text-slate-900 shadow-xs'
                           : 'text-slate-600 hover:text-slate-900'
@@ -653,7 +653,7 @@ export function InspectorPanel({
                           <div className="text-xs font-semibold text-slate-900 truncate">
                             {apt.name}
                           </div>
-                          <div className="text-[11px] text-slate-500 truncate">
+                          <div className="text-xs text-slate-500 truncate">
                             {apt.bhk} · {apt.sqft.toLocaleString('en-IN')} sq ft · {apt.status}
                           </div>
                         </div>
@@ -661,7 +661,7 @@ export function InspectorPanel({
                           <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
                             ₹{apt.priceCr.toFixed(2)} Cr
                           </div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-xs text-slate-500">
                             {apt.waterSource.split(' ')[0]}
                           </div>
                         </div>
@@ -746,12 +746,12 @@ export function InspectorPanel({
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-semibold text-slate-900 truncate">
-                          <span className="font-mono text-slate-400 mr-2">
+                          <span className="font-mono text-slate-500 mr-2">
                             {String(index + 1).padStart(2, '0')}
                           </span>
                           {market.name}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-slate-500 pl-6">
+                        <div className="mt-0.5 text-xs text-slate-500 pl-6">
                           Cauvery {market.bwssbCauveryPct}% · AQI {market.avgAqi} · {count}{' '}
                           {count === 1 ? 'unit' : 'units'}
                         </div>
@@ -760,7 +760,7 @@ export function InspectorPanel({
                         <div className={`text-sm font-mono font-semibold tabular-nums ${band.textClass}`}>
                           {score.toFixed(1)}
                         </div>
-                        <div className="text-[11px] text-slate-400">{band.label}</div>
+                        <div className="text-xs text-slate-500">{band.label}</div>
                       </div>
                     </button>
                   );
