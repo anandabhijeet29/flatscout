@@ -15,7 +15,9 @@ export type Database = {
           builder: string
           created_at: string
           id: string
-          location: unknown
+          lat: number
+          lng: number
+          location: unknown | null
           micro_market_id: string | null
           name: string
           notes: string
@@ -36,7 +38,9 @@ export type Database = {
           builder: string
           created_at?: string
           id?: string
-          location: unknown
+          lat: number
+          lng: number
+          location?: unknown | null
           micro_market_id?: string | null
           name: string
           notes?: string
@@ -57,7 +61,9 @@ export type Database = {
           builder?: string
           created_at?: string
           id?: string
-          location?: unknown
+          lat?: number
+          lng?: number
+          location?: unknown | null
           micro_market_id?: string | null
           name?: string
           notes?: string
@@ -119,8 +125,11 @@ export type Database = {
         Row: {
           avg_aqi: number
           boundary: unknown
+          boundary_geojson: Json | null
           bwssb_cauvery_pct: number
           center: unknown
+          center_lat: number | null
+          center_lng: number | null
           civic_notes: string
           data_as_of: string | null
           data_source: string
@@ -141,8 +150,11 @@ export type Database = {
         Insert: {
           avg_aqi: number
           boundary: unknown
+          boundary_geojson?: Json | null
           bwssb_cauvery_pct: number
           center: unknown
+          center_lat?: number | null
+          center_lng?: number | null
           civic_notes?: string
           data_as_of?: string | null
           data_source?: string
@@ -163,8 +175,11 @@ export type Database = {
         Update: {
           avg_aqi?: number
           boundary?: unknown
+          boundary_geojson?: Json | null
           bwssb_cauvery_pct?: number
           center?: unknown
+          center_lat?: number | null
+          center_lng?: number | null
           civic_notes?: string
           data_as_of?: string | null
           data_source?: string
@@ -263,7 +278,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apartments_near: {
+        Args: { p_lat: number; p_lng: number; p_radius_m?: number }
+        Returns: {
+          id: string
+          name: string
+          micro_market_id: string
+          lat: number
+          lng: number
+          distance_m: number
+        }[]
+      }
+      micro_market_at: {
+        Args: { p_lat: number; p_lng: number }
+        Returns: string
+      }
     }
     Enums: {
       apartment_status:

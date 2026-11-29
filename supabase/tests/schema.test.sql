@@ -65,12 +65,12 @@ create function pg_temp.insert_apartment(
 language sql
 as $$
   insert into public.apartments (
-    user_id, name, builder, location, price_cr, sqft, bhk, possession_year,
+    user_id, name, builder, lat, lng, price_cr, sqft, bhk, possession_year,
     oc_status, oc_evidence_url, oc_checked_on
   )
   values (
     '11111111-1111-1111-1111-111111111111', 'Test Tower', 'Test Builder',
-    extensions.st_setsrid(extensions.st_makepoint(p_lng, p_lat), 4326)::extensions.geography,
+    p_lat, p_lng,
     2.10, 1600, p_bhk, p_possession_year,
     p_oc_status, p_evidence, p_checked_on
   )

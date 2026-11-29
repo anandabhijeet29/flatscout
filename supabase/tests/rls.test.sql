@@ -17,14 +17,14 @@ values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'alice@example.test'),
   ('bbbbbbbb-0000-0000-0000-000000000002', 'bob@example.test');
 
-insert into public.apartments (id, user_id, name, builder, location, price_cr, sqft, bhk, possession_year, created_at)
+insert into public.apartments (id, user_id, name, builder, lat, lng, price_cr, sqft, bhk, possession_year, created_at)
 values
   ('a0000000-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001',
-   'Alice Tower', 'Builder A', 'SRID=4326;POINT(77.73 12.98)', 2.0, 1500, '3 BHK', 2020, '2026-01-01'),
+   'Alice Tower', 'Builder A', 12.98, 77.73, 2.0, 1500, '3 BHK', 2020, '2026-01-01'),
   ('a0000000-0000-0000-0000-0000000000a2', 'aaaaaaaa-0000-0000-0000-000000000001',
-   'Alice Old Flat', 'Builder A', 'SRID=4326;POINT(77.73 12.98)', 1.5, 1200, '2 BHK', 2015, '2026-01-01'),
+   'Alice Old Flat', 'Builder A', 12.98, 77.73, 1.5, 1200, '2 BHK', 2015, '2026-01-01'),
   ('b0000000-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000002',
-   'Bob Tower', 'Builder B', 'SRID=4326;POINT(77.64 12.97)', 3.0, 1800, '3 BHK', 2019, '2026-01-01');
+   'Bob Tower', 'Builder B', 12.97, 77.64, 3.0, 1800, '3 BHK', 2019, '2026-01-01');
 
 update public.apartments set status = 'Archived' where id = 'a0000000-0000-0000-0000-0000000000a2';
 
@@ -82,8 +82,8 @@ select results_eq(
 
 -- Apartments: insert
 select lives_ok(
-  $$ insert into public.apartments (name, builder, location, price_cr, sqft, bhk, possession_year)
-     values ('Alice New', 'Builder A', 'SRID=4326;POINT(77.73 12.98)', 2.2, 1600, '3 BHK', 2021) $$,
+  $$ insert into public.apartments (name, builder, lat, lng, price_cr, sqft, bhk, possession_year)
+     values ('Alice New', 'Builder A', 12.98, 77.73, 2.2, 1600, '3 BHK', 2021) $$,
   'alice can add an apartment without sending user_id');
 
 select is(
@@ -92,9 +92,9 @@ select is(
   'user_id defaults to the signed-in user');
 
 select throws_ok(
-  $$ insert into public.apartments (user_id, name, builder, location, price_cr, sqft, bhk, possession_year)
+  $$ insert into public.apartments (user_id, name, builder, lat, lng, price_cr, sqft, bhk, possession_year)
      values ('bbbbbbbb-0000-0000-0000-000000000002', 'Planted', 'Builder X',
-             'SRID=4326;POINT(77.73 12.98)', 2.0, 1500, '3 BHK', 2020) $$,
+             12.98, 77.73, 2.0, 1500, '3 BHK', 2020) $$,
   '42501', null,
   'alice cannot add an apartment owned by bob');
 
