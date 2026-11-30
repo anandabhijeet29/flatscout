@@ -133,8 +133,12 @@ flats.
 - **Polite.** One request at a time, 3 s apart (`--delay`), with retries and
   a resumable cache. A full run is ~1,250 pages, roughly 1.5–2 hours;
   `--limit 20` for a quick test, `--dry-run` to preview without writing.
-- **Self-reported locations.** Coordinates are as filed by promoters; the
-  app shows the filed address and PIN alongside.
+- **Self-reported locations.** Coordinates are as filed by promoters, in
+  many formats (decimal, degrees-minutes-seconds, or four plot corners, of
+  which the median is used); the app shows the filed address and PIN
+  alongside. The cache keeps the filed coordinate text, so parser fixes
+  apply without re-downloading; `--retry-missing` re-fetches only projects
+  cached before that and still lacking coordinates.
 
 In the app, RERA projects appear as diamonds on the map (filled = OC
 received), are listed per area in the inspector, and "Track a flat here"

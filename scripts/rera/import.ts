@@ -6,6 +6,7 @@
 //   --limit 20     only the first N candidates (for a quick test)
 //   --delay 3000   milliseconds between detail requests (default 3000)
 //   --refresh      re-download the project list and details
+//   --retry-missing  re-download only projects still lacking coordinates
 //
 // Polite by design: one request at a time with a pause, retries with
 // backoff, and a resumable cache in .cache/rera (git-ignored). The cache
@@ -22,6 +23,7 @@ import { pointInRing, type Ring } from '../osm/indicators.ts';
 import {
   isCandidate,
   type ListRow,
+  locateProject,
   parseCompletedList,
   parseProjectDetails,
   type ProjectDetails,
@@ -43,6 +45,7 @@ const option = (name: string, fallback: number) => {
 };
 const dryRun = flag('--dry-run');
 const refresh = flag('--refresh');
+const retryMissing = flag('--retry-missing');
 const limit = option('--limit', Infinity);
 const delayMs = Math.max(option('--delay', 3000), 1000);
 const log = (msg: string) => console.log(msg);
@@ -119,17 +122,43 @@ const marketAt = (lat: number, lng: number) =>
 // 3. Details, one at a time.
 const results: { row: ListRow; details: ProjectDetails }[] = [];
 let fetched = 0;
+
+async function downloadDetails(row: ListRow): Promise<ProjectDetails> {
+  if (fetched > 0) await sleep(delayMs);
+  fetched++;
+  const html = await fetchText(DETAIL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ action: String(row.portalId) }),
+  });
+  return parseProjectDetails(html);
+}
+
+async function detailsFor(row: ListRow): Promise<ProjectDetails> {
+  const file = path.join(CACHE, 'details', `${row.portalId}.json`);
+  let cachedDetails: ProjectDetails | null = null;
+  if (!refresh) {
+    try {
+      cachedDetails = JSON.parse(await readFile(file, 'utf8')) as ProjectDetails;
+    } catch {
+      // Not cached yet.
+    }
+  }
+  if (cachedDetails?.rawCoordinates) {
+    // Re-apply the current parser to the filed coordinate text.
+    const located = locateProject(cachedDetails.rawCoordinates);
+    cachedDetails = { ...cachedDetails, lat: located?.lat ?? null, lng: located?.lng ?? null };
+  }
+  const stale = cachedDetails && retryMissing && cachedDetails.lat === null && !cachedDetails.rawCoordinates;
+  if (cachedDetails && !stale) return cachedDetails;
+  const details = await downloadDetails(row);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, JSON.stringify(details));
+  return details;
+}
+
 for (const [i, row] of candidates.entries()) {
-  const details = await cached<ProjectDetails>(`details/${row.portalId}.json`, async () => {
-    if (fetched > 0) await sleep(delayMs);
-    fetched++;
-    const html = await fetchText(DETAIL_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ action: String(row.portalId) }),
-    });
-    return parseProjectDetails(html);
-  }).catch((err) => {
+  const details = await detailsFor(row).catch((err) => {
     log(`  skipped ${row.reraId}: ${err instanceof Error ? err.message : err}`);
     return null;
   });

@@ -27,6 +27,12 @@ export interface ProjectDetails {
   totalUnits: number | null;
   ocReceived: boolean | null;
   ocDate: string | null;
+  /**
+   * The coordinate fields exactly as filed ("Latitude: 12* 57' 15.40\"", …),
+   * kept so parser improvements can be re-applied without re-downloading.
+   * Site coordinates only; not personal data.
+   */
+  rawCoordinates: Record<string, string>;
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
@@ -97,12 +103,16 @@ function valueAfter(lines: string[], label: string, from = 0): { value: string |
   return { value, index: i };
 }
 
+/** Older filings give the plot's corners instead of one point. */
+const CORNERS = ['North', 'East', 'West', 'South'] as const;
+
 const LABELS = new Set([
   'Project Address',
   'Taluk',
   'Pin Code',
   'Latitude',
   'Longitude',
+  ...CORNERS.flatMap((c) => [`${c} Latitude`, `${c} Longitude`]),
   'Approving Authority',
   'Approved Plan Number',
   'Plan Approval Date',
@@ -119,16 +129,60 @@ function inRegion(lat: number, lng: number): boolean {
   return lat >= REGION.minLat && lat <= REGION.maxLat && lng >= REGION.minLng && lng <= REGION.maxLng;
 }
 
+/**
+ * One coordinate as promoters type it: decimal degrees ("12.9221"),
+ * degrees-minutes-seconds with any symbols ("12°53'26.7\"N", "12* 57' 15.40\"",
+ * "13 1 46"), seconds split by a space ("12 55 58 55" = 12°55'58.55"), or two
+ * values joined by "&" (the first is used). Anything else → NaN.
+ */
+export function parseCoordinate(text: string | null | undefined): number {
+  const first = (text ?? '').split('&')[0];
+  const parts = first.match(/\d+(?:\.\d+)?/g);
+  if (!parts || /[a-z]{4,}/i.test(first.replace(/deg/gi, ''))) return NaN;
+  const n = parts.map(Number);
+  let degrees: number;
+  if (n.length === 1) degrees = n[0];
+  else if (n.length === 2) degrees = n[0] + n[1] / 60;
+  else if (n.length === 3) degrees = n[0] + n[1] / 60 + n[2] / 3600;
+  else if (n.length === 4 && /^\d+$/.test(parts[2]) && /^\d+$/.test(parts[3])) {
+    degrees = n[0] + n[1] / 60 + Number(`${parts[2]}.${parts[3]}`) / 3600;
+  } else return NaN;
+  if (n.length > 1 && (n[1] >= 60 || (n[2] ?? 0) >= 60 || !Number.isInteger(n[0]))) return NaN;
+  return degrees;
+}
+
 export function normaliseCoordinates(
   latText: string | null,
   lngText: string | null
 ): { lat: number; lng: number } | null {
-  let lat = Number.parseFloat(latText ?? '');
-  let lng = Number.parseFloat(lngText ?? '');
+  let lat = parseCoordinate(latText);
+  let lng = parseCoordinate(lngText);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
   if (!inRegion(lat, lng) && inRegion(lng, lat)) [lat, lng] = [lng, lat];
   if (!inRegion(lat, lng)) return null;
   return { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * The project's location from its filed coordinates: the single point if
+ * given, otherwise the median of the valid plot corners (so one mistyped
+ * corner can't drag it away).
+ */
+export function locateProject(raw: Record<string, string>): { lat: number; lng: number } | null {
+  const single = normaliseCoordinates(raw['Latitude'] ?? null, raw['Longitude'] ?? null);
+  if (single) return single;
+  const corners = CORNERS.map((c) =>
+    normaliseCoordinates(raw[`${c} Latitude`] ?? null, raw[`${c} Longitude`] ?? null)
+  ).filter((p): p is { lat: number; lng: number } => p !== null);
+  if (corners.length === 0) return null;
+  const round = (v: number) => Math.round(v * 1e6) / 1e6;
+  return { lat: round(median(corners.map((p) => p.lat))), lng: round(median(corners.map((p) => p.lng))) };
 }
 
 /** Project-level facts from a project detail page. */
@@ -138,10 +192,12 @@ export function parseProjectDetails(html: string): ProjectDetails {
   // use similar labels (e.g. "PIN Code") for personal addresses.
   const address = valueAfter(lines, 'Project Address');
   const from = Math.max(address.index, 0);
-  const coords = normaliseCoordinates(
-    valueAfter(lines, 'Latitude', from).value,
-    valueAfter(lines, 'Longitude', from).value
-  );
+  const rawCoordinates: Record<string, string> = {};
+  for (const label of ['Latitude', 'Longitude', ...CORNERS.flatMap((c) => [`${c} Latitude`, `${c} Longitude`])]) {
+    const value = valueAfter(lines, label, from).value;
+    if (value) rawCoordinates[label] = value.slice(0, 120);
+  }
+  const coords = locateProject(rawCoordinates);
   const pin = valueAfter(lines, 'Pin Code', from).value;
   const units = valueAfter(lines, 'Total Number of Inventories/Flats/Villas', from).value;
   const ocText = valueAfter(lines, 'Occupancy certificate received?').value?.toUpperCase() ?? null;
@@ -154,6 +210,7 @@ export function parseProjectDetails(html: string): ProjectDetails {
     totalUnits: units && /^\d{1,6}$/.test(units) ? Number(units) : null,
     ocReceived: ocText === 'YES' ? true : ocText === 'NO' ? false : null,
     ocDate: parseIndianDate(valueAfter(lines, 'Occupancy certificate received date').value),
+    rawCoordinates,
   };
 }
 

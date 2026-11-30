@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   isCandidate,
+  locateProject,
   normaliseCoordinates,
+  parseCoordinate,
   parseCompletedList,
   parseIndianDate,
   parseProjectDetails,
@@ -81,6 +83,7 @@ describe('parseProjectDetails', () => {
       totalUnits: 240,
       ocReceived: true,
       ocDate: '2025-11-25',
+      rawCoordinates: { Latitude: '12.9401', Longitude: '77.7450' },
     });
   });
 
@@ -112,5 +115,60 @@ describe('normaliseCoordinates', () => {
     expect(normaliseCoordinates(null, '77.5')).toBeNull();
     expect(normaliseCoordinates('0', '0')).toBeNull();
     expect(normaliseCoordinates('19.07', '72.87')).toBeNull();
+  });
+});
+
+describe('parseCoordinate', () => {
+  it('reads the formats promoters actually use', () => {
+    expect(parseCoordinate('12.832389')).toBeCloseTo(12.832389, 6);
+    expect(parseCoordinate('12°53\'26.7"N')).toBeCloseTo(12.890750, 5);
+    expect(parseCoordinate('12Â°53\'26.7"N')).toBeCloseTo(12.890750, 5); // UTF-8 read as Latin-1
+    expect(parseCoordinate('12* 57\' 15.40"')).toBeCloseTo(12.954278, 5);
+    expect(parseCoordinate('13 1 46')).toBeCloseTo(13.029444, 5);
+    expect(parseCoordinate('12 55 58 55')).toBeCloseTo(12.932931, 5);
+    expect(parseCoordinate('12° 56\' 20.9645" & 12° 56\' 21.7486"')).toBeCloseTo(12.939157, 5);
+  });
+
+  it('rejects text and impossible minutes or seconds', () => {
+    expect(parseCoordinate('Road and Private Property')).toBeNaN();
+    expect(parseCoordinate('')).toBeNaN();
+    expect(parseCoordinate(null)).toBeNaN();
+    expect(parseCoordinate('12 75 10')).toBeNaN();
+  });
+});
+
+describe('locateProject', () => {
+  it('prefers the single filed point', () => {
+    expect(locateProject({ Latitude: '12.9221', Longitude: '77.5375' })).toEqual({ lat: 12.9221, lng: 77.5375 });
+  });
+
+  it('uses the median of valid plot corners, ignoring a mistyped one', () => {
+    expect(
+      locateProject({
+        'North Latitude': '12.832389', 'North Longitude': '77.648962',
+        'East Latitude': '12.832389', 'East Longitude': '77.648962',
+        // Mistyped: longitude repeats the latitude, so this corner is dropped.
+        'West Latitude': '12.832389', 'West Longitude': '12.832389',
+        'South Latitude': '12.832389', 'South Longitude': '77.648962',
+      })
+    ).toEqual({ lat: 12.832389, lng: 77.648962 });
+
+    expect(
+      locateProject({
+        'North Latitude': '13.104772', 'North Longitude': '77.597949',
+        'East Latitude': '13.104041', 'East Longitude': '77.598523',
+        'West Latitude': '13.104208', 'West Longitude': '77.597876',
+        'South Latitude': '13.103330', 'South Longitude': '77.598563',
+      })
+    ).toEqual({ lat: 13.104125, lng: 77.598236 });
+  });
+
+  it('fixes swapped DMS values and gives up on junk', () => {
+    expect(locateProject({ Latitude: '77°38\'2.44"E', Longitude: '13° 4\'44.90"N' })).toEqual({
+      lat: 13.079139,
+      lng: 77.634011,
+    });
+    expect(locateProject({ Latitude: 'Road and Private Property', Longitude: 'Road and Private Property' })).toBeNull();
+    expect(locateProject({ Latitude: '13 1 46', Longitude: '13 1 46' })).toBeNull();
   });
 });
