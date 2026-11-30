@@ -39,9 +39,10 @@ export interface ProjectDetails {
 
 /**
  * Bumped when a field the cache can't re-derive starts being read (v2: unit
- * counts from older filings), so the importer knows which entries to refetch.
+ * counts from older filings; v3: from the tower and quarterly-report
+ * totals), so the importer knows which entries to refetch.
  */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 
@@ -240,6 +241,10 @@ function inventoryTotal(lines: string[], from: number): number | null {
   return found && total > 0 ? total : null;
 }
 
+function positiveCount(value: string | null): number | null {
+  return value && /^\d{1,6}$/.test(value) && Number(value) > 0 ? Number(value) : null;
+}
+
 /** Project-level facts from a project detail page. */
 export function parseProjectDetails(html: string): ProjectDetails {
   const lines = textLines(html);
@@ -262,7 +267,13 @@ export function parseProjectDetails(html: string): ProjectDetails {
     lat: coords?.lat ?? null,
     lng: coords?.lng ?? null,
     approvingAuthority: valueAfter(lines, 'Approving Authority', from).value ?? '',
-    totalUnits: units && /^\d{1,6}$/.test(units) ? Number(units) : inventoryTotal(lines, from),
+    totalUnits:
+      positiveCount(units) ??
+      inventoryTotal(lines, from) ??
+      // Tower details (0 when the promoter skipped that section).
+      positiveCount(valueAfter(lines, 'Total No of Units', from).value) ??
+      // Quarterly progress report.
+      positiveCount(valueAfter(lines, 'Total number of Flats/Apartments of the Project', from).value),
     ocReceived: ocText === 'YES' ? true : ocText === 'NO' ? false : null,
     ocDate: parseIndianDate(valueAfter(lines, 'Occupancy certificate received date').value),
     rawCoordinates,
