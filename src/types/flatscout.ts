@@ -82,8 +82,10 @@ export interface TrackedApartment {
   microMarketId: string;
   lat: number;
   lng: number;
-  priceCr: number;
-  sqft: number;
+  /** null until known (RERA publishes no prices) */
+  priceCr: number | null;
+  /** null until known */
+  sqft: number | null;
   bhk: BhkOption;
   possessionYear: number;
   reraId: string;
@@ -119,8 +121,10 @@ export interface ApartmentFormInput {
   microMarketId: string;
   lat: number;
   lng: number;
-  priceCr: number;
-  sqft: number;
+  /** null until known (RERA publishes no prices) */
+  priceCr: number | null;
+  /** null until known */
+  sqft: number | null;
   bhk: BhkOption;
   possessionYear: number;
   reraId: string;

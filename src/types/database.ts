@@ -25,9 +25,9 @@ export type Database = {
           oc_evidence_url: string
           oc_status: Database["public"]["Enums"]["oc_status"]
           possession_year: number
-          price_cr: number
+          price_cr: number | null
           rera_id: string
-          sqft: number
+          sqft: number | null
           status: Database["public"]["Enums"]["apartment_status"]
           updated_at: string
           user_id: string
@@ -48,9 +48,9 @@ export type Database = {
           oc_evidence_url?: string
           oc_status?: Database["public"]["Enums"]["oc_status"]
           possession_year: number
-          price_cr: number
+          price_cr?: number | null
           rera_id?: string
-          sqft: number
+          sqft?: number | null
           status?: Database["public"]["Enums"]["apartment_status"]
           updated_at?: string
           user_id?: string
@@ -71,9 +71,9 @@ export type Database = {
           oc_evidence_url?: string
           oc_status?: Database["public"]["Enums"]["oc_status"]
           possession_year?: number
-          price_cr?: number
+          price_cr?: number | null
           rera_id?: string
-          sqft?: number
+          sqft?: number | null
           status?: Database["public"]["Enums"]["apartment_status"]
           updated_at?: string
           user_id?: string

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowUpDown, MapPin, Plus, Search } from 'lucide-react';
 import { ocLabel } from '../lib/domain';
+import { formatConfig, formatInr, formatPriceCr } from '../lib/format';
 import { useMicroMarkets } from '../lib/markets';
 import {
   computeCompositeScore,
@@ -75,26 +76,20 @@ export function ApartmentsTableView({
         return true;
       })
       .sort((a, b) => {
-        const av =
+        const value = (row: typeof a): number | null =>
           sortKey === 'priceCr'
-            ? a.apt.priceCr
+            ? row.apt.priceCr
             : sortKey === 'priceSqft'
-            ? a.priceSqft
+            ? row.priceSqft
             : sortKey === 'sqft'
-            ? a.apt.sqft
+            ? row.apt.sqft
             : sortKey === 'possessionYear'
-            ? a.apt.possessionYear
-            : a.livability;
-        const bv =
-          sortKey === 'priceCr'
-            ? b.apt.priceCr
-            : sortKey === 'priceSqft'
-            ? b.priceSqft
-            : sortKey === 'sqft'
-            ? b.apt.sqft
-            : sortKey === 'possessionYear'
-            ? b.apt.possessionYear
-            : b.livability;
+            ? row.apt.possessionYear
+            : row.livability;
+        const av = value(a);
+        const bv = value(b);
+        // Flats whose price or area isn't known yet go last either way.
+        if (av === null || bv === null) return av === bv ? 0 : av === null ? 1 : -1;
         return sortDir === 'asc' ? av - bv : bv - av;
       });
   }, [
@@ -119,11 +114,11 @@ export function ApartmentsTableView({
     }
   };
 
+  // Averaged over the flats whose price and area are both known.
   const avgPriceSqft = useMemo(() => {
-    if (rows.length === 0) return 0;
-    return Math.round(
-      rows.reduce((sum, r) => sum + r.priceSqft, 0) / rows.length
-    );
+    const known = rows.flatMap((r) => (r.priceSqft === null ? [] : [r.priceSqft]));
+    if (known.length === 0) return 0;
+    return Math.round(known.reduce((sum, v) => sum + v, 0) / known.length);
   }, [rows]);
 
   const cauveryCount = useMemo(
@@ -140,7 +135,7 @@ export function ApartmentsTableView({
             My Shortlist
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Flats you're considering, with the price, size and OC proof you've checked, compared on area livability and Cauvery water.
+            Flats you're considering, with the OC proof you've checked and the price and size once you know them, compared on area livability and Cauvery water.
             To find buildings, browse RERA Projects.
           </p>
         </div>
@@ -369,17 +364,17 @@ export function ApartmentsTableView({
                       </td>
                       <td className="py-3 px-3 text-slate-700 whitespace-nowrap tabular-nums">
                         <div>
-                          {apt.bhk} · {apt.sqft.toLocaleString('en-IN')} sq ft
+                          {formatConfig(apt.bhk, apt.sqft)}
                         </div>
                         <div className="text-xs text-slate-500">
                           {apt.waterSource}
                         </div>
                       </td>
                       <td className="py-3 px-3 text-right font-mono font-semibold tabular-nums text-slate-900 whitespace-nowrap">
-                        ₹{apt.priceCr.toFixed(2)} Cr
+                        {formatPriceCr(apt.priceCr)}
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
-                        ₹{priceSqft.toLocaleString('en-IN')}
+                        {formatInr(priceSqft)}
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
                         {apt.possessionYear}
