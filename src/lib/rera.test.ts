@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rowToProject, type SelectedProjectRow } from './mappers';
-import { formatIsoDate, projectToPrefill, RERA_COMPLETED_LIST_URL, titleCase } from './rera';
+import { filterProjects, formatIsoDate, projectToPrefill, RERA_COMPLETED_LIST_URL, titleCase } from './rera';
 
 const row: SelectedProjectRow = {
   rera_id: 'PRM/KA/RERA/1251/446/PR/130723/006064',
@@ -58,5 +58,30 @@ describe('formatIsoDate', () => {
 
   it('links to the official list', () => {
     expect(RERA_COMPLETED_LIST_URL).toMatch(/^https:\/\/rera\.karnataka\.gov\.in\//);
+  });
+});
+
+describe('filterProjects', () => {
+  const base = rowToProject(row)!;
+  const projects = [
+    { ...base, reraId: 'A', name: 'ZETA HOMES', totalUnits: 50, ocReceived: true, completionAppliedOn: '2025-01-01' },
+    { ...base, reraId: 'B', name: 'ALPHA TOWERS', totalUnits: 400, ocReceived: null, completionAppliedOn: '2026-03-01' },
+    { ...base, reraId: 'C', name: 'MID PARK', totalUnits: null, ocReceived: false, microMarketId: 'gunjur', completionAppliedOn: null },
+  ];
+  const all = { search: '', marketId: 'all', oc: 'all', sort: 'units' } as const;
+  const ids = (q: Parameters<typeof filterProjects>[1]) => filterProjects(projects, q).map((p) => p.reraId);
+
+  it('sorts by flats (unknown last), completion date or name', () => {
+    expect(ids(all)).toEqual(['B', 'A', 'C']);
+    expect(ids({ ...all, sort: 'applied' })).toEqual(['B', 'A', 'C']);
+    expect(ids({ ...all, sort: 'name' })).toEqual(['B', 'C', 'A']);
+  });
+
+  it('filters by area, OC and search', () => {
+    expect(ids({ ...all, marketId: 'gunjur' })).toEqual(['C']);
+    expect(ids({ ...all, oc: 'received' })).toEqual(['A']);
+    expect(ids({ ...all, oc: 'not-listed' })).toEqual(['B', 'C']);
+    expect(ids({ ...all, search: 'alpha' })).toEqual(['B']);
+    expect(ids({ ...all, search: 'rohan' })).toEqual(['B', 'A', 'C']);
   });
 });

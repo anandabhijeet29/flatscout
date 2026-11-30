@@ -33,3 +33,31 @@ export function formatIsoDate(iso: string | null): string {
   if (Number.isNaN(date.getTime())) return iso;
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
+
+export type ProjectOcFilter = 'all' | 'received' | 'not-listed';
+export type ProjectSort = 'units' | 'applied' | 'name';
+
+export interface ProjectQuery {
+  search: string;
+  marketId: string;
+  oc: ProjectOcFilter;
+  sort: ProjectSort;
+}
+
+/** The Projects tab's filter and sort, kept pure for testing. */
+export function filterProjects(projects: ReraProject[], query: ProjectQuery): ReraProject[] {
+  const q = query.search.trim().toLowerCase();
+  return projects
+    .filter((p) => {
+      if (query.marketId !== 'all' && p.microMarketId !== query.marketId) return false;
+      if (query.oc === 'received' && p.ocReceived !== true) return false;
+      if (query.oc === 'not-listed' && p.ocReceived === true) return false;
+      if (q && !`${p.name} ${p.promoter} ${p.reraId} ${p.address}`.toLowerCase().includes(q)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (query.sort === 'name') return titleCase(a.name).localeCompare(titleCase(b.name));
+      if (query.sort === 'applied') return (b.completionAppliedOn ?? '').localeCompare(a.completionAppliedOn ?? '');
+      return (b.totalUnits ?? -1) - (a.totalUnits ?? -1);
+    });
+}
