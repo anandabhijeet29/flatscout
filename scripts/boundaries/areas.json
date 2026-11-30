@@ -1,0 +1,426 @@
+{
+  "$comment": "FlatScout micro-market definitions. Each area is the union of whole OpenStreetMap administrative units (GBA wards, admin_level 10; villages outside the city, admin_level 9), referenced by relation id, or a circle where OSM has no boundary. Edit, then run `npm run data:boundaries`. Each unit may belong to one area only.",
+  "areas": [
+    {
+      "id": "jayanagar",
+      "name": "Jayanagar",
+      "zone": "South",
+      "units": [
+        {
+          "osm": 19883433,
+          "name": "BHEL Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884598,
+          "name": "Byrasandra",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883372,
+          "name": "Devagiri Temple Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883292,
+          "name": "Jayanagar East",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883280,
+          "name": "Kanakanapalya",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884547,
+          "name": "Marenahalli South",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883452,
+          "name": "Pattabhirama Nagara",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884593,
+          "name": "Tilak Nagara",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883388,
+          "name": "Yediyuru",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "malleshwaram",
+      "name": "Malleshwaram",
+      "zone": "North-West",
+      "units": [
+        {
+          "osm": 19883480,
+          "name": "Bandi Reddy Circle Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883378,
+          "name": "Dattatreya Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883491,
+          "name": "Dayanand Nagara",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883447,
+          "name": "Gayathri Nagara",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883432,
+          "name": "Kodandarampura",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884526,
+          "name": "Kuvempu Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883296,
+          "name": "Malleshwaram",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883405,
+          "name": "Seshadripuram",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "indiranagar",
+      "name": "Indiranagar",
+      "zone": "Central-East",
+      "units": [
+        {
+          "osm": 19884554,
+          "name": "Hoysala Nagara Central",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883335,
+          "name": "Indiranagar",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884592,
+          "name": "Jogpalya",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884581,
+          "name": "Kodihalli",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "koramangala",
+      "name": "Koramangala (Blocks 1–6)",
+      "zone": "South-East",
+      "units": [
+        {
+          "osm": 19883248,
+          "name": "A Adugodi",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884538,
+          "name": "Chikka Adugodi",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883295,
+          "name": "Ejipura",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883351,
+          "name": "Kormangala East",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884595,
+          "name": "Kormangala West",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883471,
+          "name": "National Games Village",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884540,
+          "name": "Sri Lakshmi Devi Ward",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "hsr-layout",
+      "name": "HSR Layout",
+      "zone": "South-East",
+      "units": [
+        {
+          "osm": 19883431,
+          "name": "Agara",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883285,
+          "name": "HSR Layout",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883476,
+          "name": "Iblur",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883322,
+          "name": "Mangammana Palya",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "hebbal-sahakarnagar",
+      "name": "Hebbal / Sahakarnagar",
+      "zone": "North",
+      "units": [
+        {
+          "osm": 19884509,
+          "name": "Amruthahalli",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883374,
+          "name": "Bhoopasandra",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883438,
+          "name": "Byatarayanapura",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883365,
+          "name": "Hebbal",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883333,
+          "name": "Kempapura",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884604,
+          "name": "Kodigehalli",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884555,
+          "name": "Nagashettyhalli",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883423,
+          "name": "Rajiv Gandhi Nagar",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883362,
+          "name": "Vishwanatha Nagenahalli",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "yelahanka",
+      "name": "Yelahanka New Town",
+      "zone": "North",
+      "units": [
+        {
+          "osm": 19883343,
+          "name": "Nyayanga Badavane",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884569,
+          "name": "Yelahanka Old Town",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884527,
+          "name": "Yelahanka Satellite Town",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "whitefield",
+      "name": "Whitefield (ITPL / Hoodi)",
+      "zone": "East",
+      "units": [
+        {
+          "osm": 19883264,
+          "name": "Belathur",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883313,
+          "name": "Bharath Aikya Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883493,
+          "name": "Hoodi",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883399,
+          "name": "Kaveri Nagara",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883418,
+          "name": "Kundalahalli",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883475,
+          "name": "Priyadarshini Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884549,
+          "name": "S.M Krishna Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19883364,
+          "name": "Whitefield",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "bellandur-orr",
+      "name": "Bellandur / ORR Corridor",
+      "zone": "South-East",
+      "units": [
+        {
+          "osm": 19884585,
+          "name": "Bellandur",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884519,
+          "name": "Shivanasamudra Ward",
+          "kind": "ward"
+        },
+        {
+          "osm": 19884612,
+          "name": "Yamalur",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "sarjapur-road",
+      "name": "Sarjapur Road (Kasavanahalli)",
+      "zone": "South-East",
+      "units": [
+        {
+          "osm": 19883435,
+          "name": "Kasavanahalli",
+          "kind": "ward"
+        },
+        {
+          "osm": 17421295,
+          "name": "Halanayakanahalli",
+          "kind": "village"
+        },
+        {
+          "osm": 17421296,
+          "name": "Chikkakanneli",
+          "kind": "village"
+        },
+        {
+          "osm": 17421297,
+          "name": "Chikkakanneli",
+          "kind": "village"
+        },
+        {
+          "osm": 17421299,
+          "name": "Chikkakanneli",
+          "kind": "village"
+        },
+        {
+          "osm": 17421303,
+          "name": "Hadosiddapura",
+          "kind": "village"
+        },
+        {
+          "osm": 17455751,
+          "name": "Choodasandra",
+          "kind": "village"
+        },
+        {
+          "osm": 17421294,
+          "name": "Chikkanayakanahalli",
+          "kind": "village"
+        }
+      ]
+    },
+    {
+      "id": "varthur",
+      "name": "Varthur",
+      "zone": "East",
+      "units": [
+        {
+          "osm": 19883430,
+          "name": "Varthur",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "gunjur",
+      "name": "Gunjur",
+      "zone": "South-East",
+      "units": [
+        {
+          "osm": 19883358,
+          "name": "Gunjur",
+          "kind": "ward"
+        }
+      ]
+    },
+    {
+      "id": "devanahalli",
+      "name": "Devanahalli",
+      "zone": "North",
+      "units": [],
+      "circle": {
+        "lat": 13.2473,
+        "lng": 77.7116,
+        "radiusKm": 3,
+        "note": "OpenStreetMap has no town boundary; 3 km around the town centre"
+      }
+    }
+  ]
+}
