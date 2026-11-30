@@ -207,12 +207,12 @@ export function ApartmentDrawer({
       setError('Builder name must be at least 2 characters.');
       return;
     }
-    if (!Number.isFinite(parsedLat) || parsedLat < 12.7 || parsedLat > 13.25) {
-      setError('Latitude must fall inside Bengaluru bounds (12.70 to 13.25).');
+    if (!Number.isFinite(parsedLat) || parsedLat < 12.7 || parsedLat > 13.4) {
+      setError('Latitude must fall inside the Bengaluru region (12.70 to 13.40).');
       return;
     }
-    if (!Number.isFinite(parsedLng) || parsedLng < 77.35 || parsedLng > 77.85) {
-      setError('Longitude must fall inside Bengaluru bounds (77.35 to 77.85).');
+    if (!Number.isFinite(parsedLng) || parsedLng < 77.35 || parsedLng > 77.95) {
+      setError('Longitude must fall inside the Bengaluru region (77.35 to 77.95).');
       return;
     }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0.2 || parsedPrice > 50) {

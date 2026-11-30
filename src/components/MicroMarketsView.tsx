@@ -15,6 +15,7 @@ import {
   MicroMarketNote,
   TrackedApartment,
 } from '../types/flatscout';
+import { formatInr, formatOrDash, formatPct } from '../lib/format';
 
 interface MicroMarketsViewProps {
   apartments: TrackedApartment[];
@@ -211,7 +212,7 @@ export function MicroMarketsView({
                               <ArrowUpRight className="w-3 h-3 text-slate-400" />
                             </div>
                             <div className="text-xs text-slate-500">
-                              {market.zone} · AQI {market.avgAqi} · {unitCount}{' '}
+                              {market.zone} · AQI {formatOrDash(market.avgAqi)} · {unitCount}{' '}
                               {unitCount === 1 ? 'unit' : 'units'}
                               {note?.verdict ? ` · ${note.verdict}` : ''}
                             </div>
@@ -241,10 +242,10 @@ export function MicroMarketsView({
                         );
                       })}
                       <td className="py-3 px-2.5 text-right font-mono tabular-nums text-slate-700">
-                        {market.bwssbCauveryPct}%
+                        {formatPct(market.bwssbCauveryPct)}
                       </td>
                       <td className="py-3 pl-2.5 pr-5 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
-                        ₹{market.medianPricePerSqft.toLocaleString('en-IN')}
+                        {formatInr(market.medianPricePerSqft)}
                       </td>
                     </tr>
                   );

@@ -167,19 +167,22 @@ export type Database = {
       }
       micro_markets: {
         Row: {
-          avg_aqi: number
+          avg_aqi: number | null
           boundary: unknown
+          boundary_as_of: string | null
           boundary_geojson: Json | null
-          bwssb_cauvery_pct: number
+          boundary_source: string
+          boundary_units: string[]
+          bwssb_cauvery_pct: number | null
           center: unknown
           center_lat: number | null
           center_lng: number | null
           civic_notes: string
           data_as_of: string | null
           data_source: string
-          flood_risk: Database["public"]["Enums"]["flood_risk"]
+          flood_risk: Database["public"]["Enums"]["flood_risk"] | null
           id: string
-          median_price_per_sqft: number
+          median_price_per_sqft: number | null
           metro_access: string
           name: string
           score_commute: number
@@ -193,19 +196,22 @@ export type Database = {
           zone: string
         }
         Insert: {
-          avg_aqi: number
+          avg_aqi?: number | null
           boundary: unknown
+          boundary_as_of?: string | null
           boundary_geojson?: Json | null
-          bwssb_cauvery_pct: number
+          boundary_source?: string
+          boundary_units?: string[]
+          bwssb_cauvery_pct?: number | null
           center: unknown
           center_lat?: number | null
           center_lng?: number | null
           civic_notes?: string
           data_as_of?: string | null
           data_source?: string
-          flood_risk: Database["public"]["Enums"]["flood_risk"]
+          flood_risk?: Database["public"]["Enums"]["flood_risk"] | null
           id: string
-          median_price_per_sqft: number
+          median_price_per_sqft?: number | null
           metro_access?: string
           name: string
           score_commute: number
@@ -219,19 +225,22 @@ export type Database = {
           zone: string
         }
         Update: {
-          avg_aqi?: number
+          avg_aqi?: number | null
           boundary?: unknown
+          boundary_as_of?: string | null
           boundary_geojson?: Json | null
-          bwssb_cauvery_pct?: number
+          boundary_source?: string
+          boundary_units?: string[]
+          bwssb_cauvery_pct?: number | null
           center?: unknown
           center_lat?: number | null
           center_lng?: number | null
           civic_notes?: string
           data_as_of?: string | null
           data_source?: string
-          flood_risk?: Database["public"]["Enums"]["flood_risk"]
+          flood_risk?: Database["public"]["Enums"]["flood_risk"] | null
           id?: string
-          median_price_per_sqft?: number
+          median_price_per_sqft?: number | null
           metro_access?: string
           name?: string
           score_commute?: number
@@ -335,6 +344,10 @@ export type Database = {
           lng: number
           distance_m: number
         }[]
+      }
+      apply_micro_market_boundaries: {
+        Args: { p_areas: Json; p_source: string; p_as_of: string }
+        Returns: Json
       }
       micro_market_at: {
         Args: { p_lat: number; p_lng: number }

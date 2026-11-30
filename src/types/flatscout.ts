@@ -28,11 +28,12 @@ export interface MicroMarket {
   id: string;
   name: string;
   zone: 'Central-East' | 'South' | 'South-East' | 'East' | 'North' | 'North-West';
-  medianPricePerSqft: number;
-  bwssbCauveryPct: number;
-  avgAqi: number;
+  /** Null until sourced: the app shows "—", never an invented figure. */
+  medianPricePerSqft: number | null;
+  bwssbCauveryPct: number | null;
+  avgAqi: number | null;
   metroAccess: string;
-  floodRisk: FloodRiskTier;
+  floodRisk: FloodRiskTier | null;
   scores: LivabilityScores;
   /** Sourced pillars only; a missing pillar is still a placeholder. */
   scoreProvenance?: Partial<Record<LivabilityPillarKey, ScoreProvenance>>;

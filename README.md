@@ -16,10 +16,11 @@ You set the pillar weights; the map, scorecards and rankings follow them. Live
 Google Search and Google Maps briefs (via Gemini grounding) add current news
 and nearby places for any market.
 
-> **Data status.** The ten micro-market boundaries and most pillar scores are
-> still hand-made placeholders. **Social Infra** is measured from
-> OpenStreetMap by the data pipeline (below); the inspector labels every
-> pillar as sourced (with its date) or placeholder.
+> **Data status.** The 13 micro-market boundaries are built from GBA wards
+> and villages in OpenStreetMap, and **Social Infra** is measured from
+> OpenStreetMap (both below). The other pillar scores and the civic figures
+> (price, Cauvery, AQI, flood risk) are still hand-made placeholders, or "—"
+> for newer areas; the inspector labels every pillar as sourced or placeholder.
 
 ## Stack
 
@@ -91,6 +92,28 @@ file (free-tier keys have no quota for grounded calls), then:
 supabase functions serve --env-file supabase/functions/.env
 ```
 
+## Area boundaries
+
+Each micro-market is a set of whole administrative units from OpenStreetMap:
+the new Greater Bengaluru Authority wards, plus villages outside the city
+where an area runs past it (Sarjapur Road). They are listed by OSM relation
+id in `scripts/boundaries/areas.json`; an area can instead be a circle where
+OSM has no boundary (Devanahalli: 3 km around the town centre, marked
+`manual`). Each unit may belong to one area only.
+
+```bash
+npm run data:boundaries -- --dry-run
+```
+
+checks the config and fetches the units. `npm run data:boundaries` (same
+`.env.local` as below) sends them to `apply_micro_market_boundaries()`, which
+merges each area's units in PostGIS and redraws every area in **one
+transaction**: if an area would be split in pieces or two areas would
+overlap, nothing is saved. New areas start with neutral 5.0 placeholder
+scores and no civic figures. Tracked flats move to their new area
+automatically. Run `npm run data:osm` afterwards, as indicators are
+measured inside the boundaries.
+
 ## Data pipeline (OpenStreetMap)
 
 `npm run data:osm` replaces the placeholder **Social Infra** scores with
@@ -139,6 +162,7 @@ Vercel. Raw OSM extracts are cached for the day in `.cache/osm/` (git-ignored;
 | `npm run db:test` | pgTAP tests for schema, RLS and PostGIS (needs `db:start`) |
 | `npm run db:reset` | Rebuild the local database from migrations + seed |
 | `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |
+| `npm run data:boundaries` | Redraw areas from OSM wards and villages (`-- --dry-run` to preview) |
 | `npm run data:osm` | Measure Social Infra from OpenStreetMap (`-- --dry-run` to preview) |
 
 CI (`.github/workflows/ci.yml`) runs the app checks and build, a Deno type
@@ -154,6 +178,7 @@ src/
   lib/mappers.ts          row <-> domain model mapping
   lib/domain.ts           validation shared with the DB constraints
   data/bengaluruData.ts   pillar metadata, presets, placeholder markets
+scripts/boundaries/       area definitions (areas.json) and the boundary import
 scripts/osm/              OpenStreetMap data pipeline (Overpass → indicators → scores)
 supabase/
   migrations/             schema, RLS, PostGIS (source of truth)
