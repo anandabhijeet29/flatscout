@@ -15,8 +15,10 @@ import {
 } from '../lib/domain';
 import { microMarketAt } from '../lib/data';
 import { useMicroMarkets } from '../lib/markets';
+import { RERA_COMPLETED_LIST_URL } from '../lib/rera';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
+  DrawerPrefill,
   ApartmentFormInput,
   ApartmentStatus,
   BhkOption,
@@ -35,6 +37,8 @@ interface ApartmentDrawerProps {
   session: number;
   editingApartment: TrackedApartment | null;
   initialMarketId?: string | null;
+  /** Starting values for a new entry, e.g. from a RERA project. */
+  prefill?: DrawerPrefill | null;
   pickedCoords: [number, number] | null;
   onStartPickOnMap: () => void;
   onClose: () => void;
@@ -46,6 +50,7 @@ export function ApartmentDrawer({
   session,
   editingApartment,
   initialMarketId,
+  prefill,
   pickedCoords,
   onStartPickOnMap,
   onClose,
@@ -93,18 +98,21 @@ export function ApartmentDrawer({
       setNotes(editingApartment.notes);
     } else {
       const m = markets.find((x) => x.id === initialMarketId) || markets[0];
-      setName('');
-      setBuilder('');
-      setLat(m.center[0].toFixed(5));
-      setLng(m.center[1].toFixed(5));
+      setName(prefill?.name ?? '');
+      setBuilder(prefill?.builder ?? '');
+      setLat((prefill?.lat ?? m.center[0]).toFixed(5));
+      setLng((prefill?.lng ?? m.center[1]).toFixed(5));
       setPriceCr('');
       setSqft('');
       setBhk('3 BHK');
-      setPossessionYear('');
-      setReraId('');
-      setOcStatus('unknown');
-      setOcEvidenceUrl('');
-      setOcCheckedOn('');
+      setPossessionYear(prefill?.ocDate ? prefill.ocDate.slice(0, 4) : '');
+      setReraId(prefill?.reraId ?? '');
+      // An OC listed on RERA counts as received, with the RERA list as
+      // evidence and today as the date it was checked.
+      const ocFromRera = prefill?.ocReceived === true;
+      setOcStatus(ocFromRera ? 'received' : 'unknown');
+      setOcEvidenceUrl(ocFromRera ? RERA_COMPLETED_LIST_URL : '');
+      setOcCheckedOn(ocFromRera ? new Date().toISOString().slice(0, 10) : '');
       setWaterSource('Unknown');
       setStatus('Shortlisted');
       setNotes('');

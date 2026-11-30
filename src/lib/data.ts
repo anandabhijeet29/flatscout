@@ -7,6 +7,7 @@ import {
   MarketVerdict,
   MicroMarket,
   MicroMarketNote,
+  ReraProject,
   TrackedApartment,
 } from '../types/flatscout';
 import { describeDataError } from './domain';
@@ -14,9 +15,11 @@ import {
   APARTMENT_COLUMNS,
   apartmentToWrite,
   MICRO_MARKET_COLUMNS,
+  PROJECT_COLUMNS,
   rowToApartment,
   rowToMarketNote,
   rowToMicroMarket,
+  rowToProject,
   rowToWeights,
   weightsToWrite,
 } from './mappers';
@@ -91,6 +94,17 @@ export async function loadMicroMarkets(): Promise<MicroMarket[]> {
     .order('name');
   if (error) fail(error, 'load micro-markets');
   return (data ?? []).map(rowToMicroMarket).filter((m): m is MicroMarket => m !== null);
+}
+
+// ---------------------------------------------------------------------------
+// RERA projects (signed-in only; RLS returns nothing to anonymous visitors)
+// ---------------------------------------------------------------------------
+
+/** Loads every imported RERA project that has coordinates, sorted by name. */
+export async function loadProjects(): Promise<ReraProject[]> {
+  const { data, error } = await client().from('projects').select(PROJECT_COLUMNS).order('name');
+  if (error) fail(error, 'load RERA projects');
+  return (data ?? []).map(rowToProject).filter((p): p is ReraProject => p !== null);
 }
 
 /**

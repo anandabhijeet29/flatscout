@@ -22,6 +22,7 @@ import {
   STATUS_OPTIONS,
 } from '../data/bengaluruData';
 import {
+  ReraProject,
   ApartmentStatus,
   LivabilityWeights,
   MarketVerdict,
@@ -30,6 +31,7 @@ import {
   TrackedApartment,
 } from '../types/flatscout';
 import { formatInr, formatOrDash, formatPct } from '../lib/format';
+import { formatIsoDate, titleCase } from '../lib/rera';
 
 interface InspectorPanelProps {
   selectedMarket: MicroMarket | null;
@@ -53,6 +55,9 @@ interface InspectorPanelProps {
   onOpenAddForMarket: (marketId: string) => void;
   onGroundedPinsChange: (pins: GroundedMapPin[], sourceLabel: string) => void;
   isSignedIn: boolean;
+  /** Karnataka RERA projects (empty when signed out). */
+  projects: ReraProject[];
+  onFocusProject: (reraId: string) => void;
 }
 
 const VERDICT_OPTIONS: MarketVerdict[] = ['Top Pick', 'Consider', 'Watchlist', 'Avoid'];
@@ -93,6 +98,8 @@ export function InspectorPanel({
   onOpenAddForMarket,
   onGroundedPinsChange,
   isSignedIn,
+  projects,
+  onFocusProject,
 }: InspectorPanelProps) {
   const markets = useMicroMarkets();
   const [showWeightTuner, setShowWeightTuner] = useState(false);
@@ -658,6 +665,14 @@ export function InspectorPanel({
                 )}
               </div>
 
+              {/* Karnataka RERA projects in this micro-market (signed-in only) */}
+              {projects.length > 0 && (
+                <ReraProjectList
+                  projects={projects.filter((p) => p.microMarketId === selectedMarket.id)}
+                  onFocusProject={onFocusProject}
+                />
+              )}
+
               {/* Tracked Apartments inside this Micro-Market */}
               <div className="pt-4 border-t border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between">
@@ -814,5 +829,79 @@ export function InspectorPanel({
         )}
       </div>
     </aside>
+  );
+}
+
+const RERA_LIST_PREVIEW = 8;
+
+/** RERA projects that applied for completion, OC first, then most units. */
+function ReraProjectList({
+  projects,
+  onFocusProject,
+}: {
+  projects: ReraProject[];
+  onFocusProject: (reraId: string) => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const sorted = [...projects].sort(
+    (a, b) =>
+      Number(b.ocReceived === true) - Number(a.ocReceived === true) ||
+      (b.totalUnits ?? 0) - (a.totalUnits ?? 0)
+  );
+  const visible = showAll ? sorted : sorted.slice(0, RERA_LIST_PREVIEW);
+  const withOc = projects.filter((p) => p.ocReceived === true).length;
+
+  return (
+    <div className="pt-4 border-t border-slate-200 space-y-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xs font-semibold text-slate-900">
+          RERA projects applied for completion ({projects.length})
+        </h3>
+        <span className="text-xs text-slate-500 whitespace-nowrap">{withOc} with OC</span>
+      </div>
+      {projects.length === 0 ? (
+        <p className="text-xs text-slate-500">None filed with RERA inside this area.</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">
+          {visible.map((p) => (
+            <li key={p.reraId}>
+              <button
+                type="button"
+                onClick={() => onFocusProject(p.reraId)}
+                className="w-full py-2 flex items-start justify-between gap-3 text-left hover:bg-slate-50 rounded-md"
+              >
+                <span className="min-w-0">
+                  <span className="block text-xs font-medium text-slate-900 truncate">
+                    {titleCase(p.name)}
+                  </span>
+                  <span className="block text-xs text-slate-500 truncate">
+                    {titleCase(p.promoter)} · {p.totalUnits ?? '?'} units
+                  </span>
+                </span>
+                <span
+                  className={`shrink-0 text-xs font-medium ${
+                    p.ocReceived === true ? 'text-indigo-700' : 'text-slate-500'
+                  }`}
+                >
+                  {p.ocReceived === true ? `OC ${formatIsoDate(p.ocDate)}` : 'No OC listed'}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sorted.length > RERA_LIST_PREVIEW && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          className="text-xs font-medium text-teal-800 underline"
+        >
+          {showAll ? 'Show fewer' : `Show all ${sorted.length}`}
+        </button>
+      )}
+      <p className="text-xs text-slate-500">
+        From Karnataka RERA (as filed by promoters); visible only to you.
+      </p>
+    </div>
   );
 }

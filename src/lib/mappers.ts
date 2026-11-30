@@ -6,6 +6,7 @@ import {
   LivabilityWeights,
   MicroMarket,
   MicroMarketNote,
+  ReraProject,
   TrackedApartment,
 } from '../types/flatscout';
 import { UNMAPPED_MARKET_ID } from './domain';
@@ -220,5 +221,59 @@ export function rowToMicroMarket(row: SelectedMicroMarketRow): MicroMarket | nul
     civicNotes: row.civic_notes,
     center: [row.center_lat, row.center_lng],
     polygon,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// RERA projects
+// ---------------------------------------------------------------------------
+
+export type ProjectRow = Tables['projects']['Row'];
+
+export const PROJECT_COLUMNS =
+  'rera_id, name, promoter, project_type, taluk, address, pin_code, lat, lng, micro_market_id, approving_authority, total_units, proposed_completion, completion_applied_on, oc_received, oc_date, as_of';
+
+export type SelectedProjectRow = Pick<
+  ProjectRow,
+  | 'rera_id'
+  | 'name'
+  | 'promoter'
+  | 'project_type'
+  | 'taluk'
+  | 'address'
+  | 'pin_code'
+  | 'lat'
+  | 'lng'
+  | 'micro_market_id'
+  | 'approving_authority'
+  | 'total_units'
+  | 'proposed_completion'
+  | 'completion_applied_on'
+  | 'oc_received'
+  | 'oc_date'
+  | 'as_of'
+>;
+
+/** Projects without coordinates can't be placed on the map and are skipped. */
+export function rowToProject(row: SelectedProjectRow): ReraProject | null {
+  if (row.lat === null || row.lng === null) return null;
+  return {
+    reraId: row.rera_id,
+    name: row.name,
+    promoter: row.promoter,
+    projectType: row.project_type,
+    taluk: row.taluk,
+    address: row.address,
+    pinCode: row.pin_code,
+    lat: row.lat,
+    lng: row.lng,
+    microMarketId: row.micro_market_id,
+    approvingAuthority: row.approving_authority,
+    totalUnits: row.total_units,
+    proposedCompletion: row.proposed_completion,
+    completionAppliedOn: row.completion_applied_on,
+    ocReceived: row.oc_received,
+    ocDate: row.oc_date,
+    asOf: row.as_of,
   };
 }

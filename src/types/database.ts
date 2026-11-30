@@ -255,6 +255,89 @@ export type Database = {
         }
         Relationships: []
       }
+      projects: {
+        Row: {
+          address: string
+          approving_authority: string
+          as_of: string
+          completion_applied_on: string | null
+          district: string
+          lat: number | null
+          lng: number | null
+          location: unknown | null
+          micro_market_id: string | null
+          name: string
+          oc_date: string | null
+          oc_received: boolean | null
+          pin_code: string | null
+          portal_id: number | null
+          project_type: string
+          promoter: string
+          proposed_completion: string | null
+          rera_id: string
+          source: string
+          taluk: string
+          total_units: number | null
+          updated_at: string
+        }
+        Insert: {
+          address?: string
+          approving_authority?: string
+          as_of: string
+          completion_applied_on?: string | null
+          district?: string
+          lat?: number | null
+          lng?: number | null
+          location?: unknown | null
+          micro_market_id?: string | null
+          name: string
+          oc_date?: string | null
+          oc_received?: boolean | null
+          pin_code?: string | null
+          portal_id?: number | null
+          project_type: string
+          promoter?: string
+          proposed_completion?: string | null
+          rera_id: string
+          source?: string
+          taluk?: string
+          total_units?: number | null
+          updated_at?: string
+        }
+        Update: {
+          address?: string
+          approving_authority?: string
+          as_of?: string
+          completion_applied_on?: string | null
+          district?: string
+          lat?: number | null
+          lng?: number | null
+          location?: unknown | null
+          micro_market_id?: string | null
+          name?: string
+          oc_date?: string | null
+          oc_received?: boolean | null
+          pin_code?: string | null
+          portal_id?: number | null
+          project_type?: string
+          promoter?: string
+          proposed_completion?: string | null
+          rera_id?: string
+          source?: string
+          taluk?: string
+          total_units?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "projects_micro_market_id_fkey"
+            columns: ["micro_market_id"]
+            isOneToOne: false
+            referencedRelation: "micro_markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_visit_logs: {
         Row: {
           apartment_id: string

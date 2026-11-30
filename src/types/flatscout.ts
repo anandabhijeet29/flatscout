@@ -131,3 +131,36 @@ export interface ApartmentFormInput {
   status: ApartmentStatus;
   notes: string;
 }
+
+/** A Karnataka RERA project that has applied for completion (signed-in only). */
+export interface ReraProject {
+  reraId: string;
+  name: string;
+  promoter: string;
+  projectType: string;
+  taluk: string;
+  /** As filed with RERA by the promoter (self-reported). */
+  address: string;
+  pinCode: string | null;
+  lat: number;
+  lng: number;
+  microMarketId: string | null;
+  approvingAuthority: string;
+  totalUnits: number | null;
+  proposedCompletion: string | null;
+  completionAppliedOn: string | null;
+  ocReceived: boolean | null;
+  ocDate: string | null;
+  asOf: string;
+}
+
+/** Values to pre-fill the Track drawer with (e.g. from a RERA project). */
+export interface DrawerPrefill {
+  name: string;
+  builder: string;
+  lat: number;
+  lng: number;
+  reraId: string;
+  ocReceived: boolean | null;
+  ocDate: string | null;
+}
