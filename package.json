@@ -18,7 +18,8 @@
     "db:test": "supabase test db",
     "db:types": "supabase gen types typescript --local --schema public > src/types/database.ts",
     "data:osm": "bun scripts/osm/ingest.ts",
-    "data:boundaries": "bun scripts/boundaries/import.ts"
+    "data:boundaries": "bun scripts/boundaries/import.ts",
+    "data:rera": "bun scripts/rera/import.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

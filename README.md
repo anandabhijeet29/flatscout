@@ -114,6 +114,32 @@ scores and no civic figures. Tracked flats move to their new area
 automatically. Run `npm run data:osm` afterwards, as indicators are
 measured inside the boundaries.
 
+## RERA projects (Karnataka RERA)
+
+`npm run data:rera` imports the ready-to-move pool: projects that have
+**applied for completion** on the Karnataka RERA portal. It reads the public
+list, keeps residential and mixed-use projects in Bengaluru Urban and
+Devanahalli taluk, fetches each project's details (address, coordinates,
+units, Occupancy Certificate status and date), and stores the ones inside
+our areas in `projects`. PostGIS assigns each project's area, as it does for
+flats.
+
+- **Private for now.** Karnataka RERA's copyright policy allows reproduction
+  after permission is requested by email, so `projects` is readable only
+  when signed in. Every project links back to the RERA list.
+- **No personal data.** Detail pages also carry promoters' and landowners'
+  Aadhaar numbers and home addresses; the parser reads only project-level
+  fields, and the cache (`.cache/rera`, git-ignored) stores only those.
+- **Polite.** One request at a time, 3 s apart (`--delay`), with retries and
+  a resumable cache. A full run is ~1,250 pages, roughly 1.5–2 hours;
+  `--limit 20` for a quick test, `--dry-run` to preview without writing.
+- **Self-reported locations.** Coordinates are as filed by promoters; the
+  app shows the filed address and PIN alongside.
+
+In the app, RERA projects appear as diamonds on the map (filled = OC
+received), are listed per area in the inspector, and "Track a flat here"
+opens the Track form pre-filled with the project's details.
+
 ## Data pipeline (OpenStreetMap)
 
 `npm run data:osm` replaces the placeholder **Social Infra** scores with
@@ -163,6 +189,7 @@ Vercel. Raw OSM extracts are cached for the day in `.cache/osm/` (git-ignored;
 | `npm run db:reset` | Rebuild the local database from migrations + seed |
 | `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |
 | `npm run data:boundaries` | Redraw areas from OSM wards and villages (`-- --dry-run` to preview) |
+| `npm run data:rera` | Import Karnataka RERA projects that applied for completion (`-- --dry-run`, `--limit N`) |
 | `npm run data:osm` | Measure Social Infra from OpenStreetMap (`-- --dry-run` to preview) |
 
 CI (`.github/workflows/ci.yml`) runs the app checks and build, a Deno type
@@ -179,6 +206,7 @@ src/
   lib/domain.ts           validation shared with the DB constraints
   data/bengaluruData.ts   pillar metadata, presets, placeholder markets
 scripts/boundaries/       area definitions (areas.json) and the boundary import
+scripts/rera/             Karnataka RERA list and detail parsers, project import
 scripts/osm/              OpenStreetMap data pipeline (Overpass → indicators → scores)
 supabase/
   migrations/             schema, RLS, PostGIS (source of truth)
