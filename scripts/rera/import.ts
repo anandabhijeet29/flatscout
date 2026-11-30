@@ -6,7 +6,8 @@
 //   --limit 20     only the first N candidates (for a quick test)
 //   --delay 3000   milliseconds between detail requests (default 3000)
 //   --refresh      re-download the project list and details
-//   --retry-missing  re-download only projects still lacking coordinates
+//   --retry-missing  re-download projects still lacking coordinates, and
+//                    in-area projects whose unit count an older parser missed
 //
 // Polite by design: one request at a time with a pause, retries with
 // backoff, and a resumable cache in .cache/rera (git-ignored). The cache
@@ -25,6 +26,7 @@ import {
   type ListRow,
   locateProject,
   parseCompletedList,
+  PARSER_VERSION,
   parseProjectDetails,
   type ProjectDetails,
 } from './parse.ts';
@@ -149,7 +151,16 @@ async function detailsFor(row: ListRow): Promise<ProjectDetails> {
     const located = locateProject(cachedDetails.rawCoordinates);
     cachedDetails = { ...cachedDetails, lat: located?.lat ?? null, lng: located?.lng ?? null };
   }
-  const stale = cachedDetails && retryMissing && cachedDetails.lat === null && !cachedDetails.rawCoordinates;
+  const noCoordinates = cachedDetails?.lat === null && !cachedDetails.rawCoordinates;
+  // Unit counts from older filings need the page again; only worth it for
+  // projects that will actually be written (inside one of our areas).
+  const noUnits =
+    cachedDetails?.totalUnits === null &&
+    (cachedDetails.parserVersion ?? 1) < PARSER_VERSION &&
+    cachedDetails.lat !== null &&
+    cachedDetails.lng !== null &&
+    marketAt(cachedDetails.lat, cachedDetails.lng) !== null;
+  const stale = retryMissing && (noCoordinates || noUnits);
   if (cachedDetails && !stale) return cachedDetails;
   const details = await downloadDetails(row);
   await mkdir(path.dirname(file), { recursive: true });

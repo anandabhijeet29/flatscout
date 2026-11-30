@@ -84,7 +84,23 @@ describe('parseProjectDetails', () => {
       ocReceived: true,
       ocDate: '2025-11-25',
       rawCoordinates: { Latitude: '12.9401', Longitude: '77.7450' },
+      parserVersion: 2,
     });
+  });
+
+  it('sums the inventory rows of older filings that have no total-units field', () => {
+    const older = DETAIL.replace(/<tr><td>Total Number[\s\S]*?<\/tr>/, '').replace(
+      '</table>',
+      `</table>
+<div>Development Details</div>
+<div>Type of Inventory</div><div>:</div><div>2 BHK</div><div>No of Inventory</div><div>:</div><div>60</div>
+<div>Carpet Area (Sq Mtr)</div><div>:</div><div>5000SqMtr</div>
+<div>Type of Inventory</div><div>:</div><div>3 BHK</div><div>No of Inventory</div><div>:</div><div>25</div>
+<div>External Development</div><div>Work</div>
+<div>Total units, Sold and Unsold units details</div>
+<div>Type of Inventory</div><div>:</div><div>2 BHK</div><div>No of Inventory</div><div>:</div><div>60</div>`
+    );
+    expect(parseProjectDetails(older).totalUnits).toBe(85);
   });
 
   it("never picks up the promoter's personal address or PIN", () => {
@@ -127,6 +143,8 @@ describe('parseCoordinate', () => {
     expect(parseCoordinate('13 1 46')).toBeCloseTo(13.029444, 5);
     expect(parseCoordinate('12 55 58 55')).toBeCloseTo(12.932931, 5);
     expect(parseCoordinate('12° 56\' 20.9645" & 12° 56\' 21.7486"')).toBeCloseTo(12.939157, 5);
+    expect(parseCoordinate('13 degree 13 minute 48.96 second')).toBeCloseTo(13.2302667, 5);
+    expect(parseCoordinate('12degree55\'59.0"')).toBeCloseTo(12.933056, 5);
   });
 
   it('rejects text and impossible minutes or seconds', () => {
@@ -170,5 +188,34 @@ describe('locateProject', () => {
     });
     expect(locateProject({ Latitude: 'Road and Private Property', Longitude: 'Road and Private Property' })).toBeNull();
     expect(locateProject({ Latitude: '13 1 46', Longitude: '13 1 46' })).toBeNull();
+  });
+
+  it('pools values filed in the wrong boxes', () => {
+    // Latitude in both fields of one corner, longitude in the next.
+    expect(
+      locateProject({
+        'North Latitude': '13 1 46', 'North Longitude': '13 1 46',
+        'East Latitude': '77 39 47', 'East Longitude': '77 39 47',
+      })
+    ).toEqual({ lat: 13.029444, lng: 77.663056 });
+    // "lat,lng" typed into each field, one corner mistyped.
+    expect(
+      locateProject({
+        'North Latitude': '12.9728328,77.7069033', 'North Longitude': '12.9728328,77.7069033',
+        'West Latitude': '12.726733,77.7065342', 'West Longitude': '12.726733,77.7065342',
+        'South Latitude': '12.971981,77.706672', 'South Longitude': '12.971981,77.706672',
+      })
+    ).toEqual({ lat: 12.971981, lng: 77.706672 });
+    // Both halves in one field, split at the hemisphere letter.
+    expect(locateProject({ 'North Latitude': '12°48\'16.4"N 77°42\'38.3"E' })).toEqual({
+      lat: 12.804556,
+      lng: 77.710639,
+    });
+  });
+
+  it('still gives up when nothing pools into Bengaluru', () => {
+    expect(locateProject({ 'North Latitude': '13', 'North Longitude': '77' })).toBeNull();
+    expect(locateProject({ 'North Latitude': '13.045575', 'North Longitude': '80.203972' })).toBeNull();
+    expect(locateProject({ 'North Latitude': '0', 'North Longitude': '0' })).toBeNull();
   });
 });
