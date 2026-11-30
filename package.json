@@ -16,7 +16,8 @@
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:types": "supabase gen types typescript --local --schema public > src/types/database.ts"
+    "db:types": "supabase gen types typescript --local --schema public > src/types/database.ts",
+    "data:osm": "bun scripts/osm/ingest.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

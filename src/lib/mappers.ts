@@ -2,6 +2,7 @@ import type { Database } from '../types/database';
 import {
   ApartmentFormInput,
   BhkOption,
+  LivabilityPillarKey,
   LivabilityWeights,
   MicroMarket,
   MicroMarketNote,
@@ -115,7 +116,7 @@ export function rowToMarketNote(row: MarketNoteRow): MicroMarketNote {
  * center_lng / boundary_geojson instead of the raw geography columns.
  */
 export const MICRO_MARKET_COLUMNS =
-  'id, name, zone, center_lat, center_lng, boundary_geojson, median_price_per_sqft, bwssb_cauvery_pct, avg_aqi, metro_access, flood_risk, score_water_civic, score_commute, score_social_infra, score_green_aqi, score_safety, summary, civic_notes';
+  'id, name, zone, center_lat, center_lng, boundary_geojson, median_price_per_sqft, bwssb_cauvery_pct, avg_aqi, metro_access, flood_risk, score_water_civic, score_commute, score_social_infra, score_green_aqi, score_safety, score_provenance, summary, civic_notes';
 
 export type SelectedMicroMarketRow = Pick<
   MicroMarketRow,
@@ -135,6 +136,7 @@ export type SelectedMicroMarketRow = Pick<
   | 'score_social_infra'
   | 'score_green_aqi'
   | 'score_safety'
+  | 'score_provenance'
   | 'summary'
   | 'civic_notes'
 >;
@@ -166,6 +168,33 @@ export function geoJsonPolygonToRing(geojson: unknown): [number, number][] | nul
   return closed ? ring.slice(0, -1) : ring;
 }
 
+const PROVENANCE_KEYS: Record<string, LivabilityPillarKey> = {
+  water_civic: 'waterCivic',
+  commute: 'commute',
+  social_infra: 'socialInfra',
+  green_aqi: 'greenAqi',
+  safety: 'safety',
+};
+
+/**
+ * Reads micro_markets.score_provenance ({"social_infra": {"source": …,
+ * "as_of": "YYYY-MM-DD"}}). Unknown pillars and malformed entries are
+ * dropped, so a bad row degrades to "placeholder" rather than breaking.
+ */
+export function parseScoreProvenance(value: unknown): MicroMarket['scoreProvenance'] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const out: NonNullable<MicroMarket['scoreProvenance']> = {};
+  for (const [dbKey, entry] of Object.entries(value)) {
+    const key = PROVENANCE_KEYS[dbKey];
+    if (!key || typeof entry !== 'object' || entry === null) continue;
+    const { source, as_of: asOf } = entry as { source?: unknown; as_of?: unknown };
+    if (typeof source === 'string' && typeof asOf === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(asOf)) {
+      out[key] = { source, asOf };
+    }
+  }
+  return out;
+}
+
 /** Returns null (and the row is skipped) when the geometry is unusable. */
 export function rowToMicroMarket(row: SelectedMicroMarketRow): MicroMarket | null {
   const polygon = geoJsonPolygonToRing(row.boundary_geojson);
@@ -186,6 +215,7 @@ export function rowToMicroMarket(row: SelectedMicroMarketRow): MicroMarket | nul
       greenAqi: Number(row.score_green_aqi),
       safety: Number(row.score_safety),
     },
+    scoreProvenance: parseScoreProvenance(row.score_provenance),
     summary: row.summary,
     civicNotes: row.civic_notes,
     center: [row.center_lat, row.center_lng],

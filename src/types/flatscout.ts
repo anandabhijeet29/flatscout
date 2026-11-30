@@ -15,6 +15,13 @@ export interface LivabilityWeights {
 
 export type LivabilityScores = Record<LivabilityPillarKey, number>;
 
+/** Where a pillar score came from. Pillars without one are placeholders. */
+export interface ScoreProvenance {
+  source: string;
+  /** YYYY-MM-DD: the date of the underlying data. */
+  asOf: string;
+}
+
 export type FloodRiskTier = 'Low' | 'Moderate' | 'Elevated';
 
 export interface MicroMarket {
@@ -27,6 +34,8 @@ export interface MicroMarket {
   metroAccess: string;
   floodRisk: FloodRiskTier;
   scores: LivabilityScores;
+  /** Sourced pillars only; a missing pillar is still a placeholder. */
+  scoreProvenance?: Partial<Record<LivabilityPillarKey, ScoreProvenance>>;
   summary: string;
   civicNotes: string;
   center: [number, number];

@@ -56,6 +56,24 @@ interface InspectorPanelProps {
 
 const VERDICT_OPTIONS: MarketVerdict[] = ['Top Pick', 'Consider', 'Watchlist', 'Avoid'];
 
+const SOURCE_LABELS: Record<string, string> = { openstreetmap: 'OpenStreetMap' };
+
+function sourceLabel(source: string): string {
+  return SOURCE_LABELS[source] ?? source;
+}
+
+/** "2026-11-30" → "30 Nov 2026" (UTC, so the date never shifts a day). */
+function formatAsOf(asOf: string): string {
+  const date = new Date(`${asOf}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return asOf;
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 export function InspectorPanel({
   selectedMarket,
   selectedApartment,
@@ -543,13 +561,22 @@ export function InspectorPanel({
                   {PILLAR_KEYS.map((key) => {
                     const val = selectedMarket.scores[key];
                     const pBand = getScoreBand(val);
+                    const provenance = selectedMarket.scoreProvenance?.[key];
                     return (
                       <div key={key} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
+                        <div className="flex items-center justify-between gap-3 text-xs">
                           <span className="text-slate-700 font-medium">
                             {PILLAR_META[key].label}
+                            <span
+                              className={`ml-1.5 font-normal ${provenance ? 'text-teal-800' : 'text-slate-500'}`}
+                            >
+                              ·{' '}
+                              {provenance
+                                ? `${sourceLabel(provenance.source)}, ${formatAsOf(provenance.asOf)}`
+                                : 'Placeholder'}
+                            </span>
                           </span>
-                          <span className="font-mono tabular-nums text-slate-900">
+                          <span className="font-mono tabular-nums text-slate-900 whitespace-nowrap shrink-0">
                             <span className="font-semibold">{val.toFixed(1)}</span>
                             <span className="text-slate-500"> · {weights[key]}%</span>
                           </span>
@@ -564,6 +591,15 @@ export function InspectorPanel({
                     );
                   })}
                 </div>
+                {Object.values(selectedMarket.scoreProvenance ?? {}).some(
+                  (p) => p?.source === 'openstreetmap'
+                ) && (
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    OpenStreetMap scores measure mapped amenities within walking
+                    distance (© OpenStreetMap contributors, ODbL). Newer areas
+                    may be under-mapped.
+                  </p>
+                )}
                 <p className="pt-1 text-sm text-slate-600 leading-relaxed">
                   <span className="font-medium text-slate-800">Transit: </span>
                   {selectedMarket.metroAccess}
