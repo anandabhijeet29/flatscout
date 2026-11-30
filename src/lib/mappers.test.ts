@@ -5,6 +5,7 @@ import { UNMAPPED_MARKET_ID } from './domain';
 import {
   apartmentToWrite,
   geoJsonPolygonToRing,
+  parseScoreProvenance,
   rowToApartment,
   rowToMarketNote,
   rowToMicroMarket,
@@ -189,16 +190,41 @@ describe('micro-market mapping', () => {
     score_social_infra: whitefield.scores.socialInfra,
     score_green_aqi: whitefield.scores.greenAqi,
     score_safety: whitefield.scores.safety,
+    score_provenance: {},
     summary: whitefield.summary,
     civic_notes: whitefield.civicNotes,
   };
 
   it('maps a database row to the same shape as the bundled market', () => {
-    expect(rowToMicroMarket(row)).toEqual(whitefield);
+    expect(rowToMicroMarket(row)).toEqual({ ...whitefield, scoreProvenance: {} });
   });
 
   it('skips rows without usable geometry', () => {
     expect(rowToMicroMarket({ ...row, center_lat: null })).toBeNull();
     expect(rowToMicroMarket({ ...row, boundary_geojson: null })).toBeNull();
+  });
+});
+
+describe('parseScoreProvenance', () => {
+  it('maps database pillar keys to app keys', () => {
+    expect(
+      parseScoreProvenance({ social_infra: { source: 'openstreetmap', as_of: '2026-11-30' } })
+    ).toEqual({ socialInfra: { source: 'openstreetmap', asOf: '2026-11-30' } });
+  });
+
+  it('drops unknown pillars and malformed entries', () => {
+    expect(
+      parseScoreProvenance({
+        nightlife: { source: 'x', as_of: '2026-11-30' },
+        commute: { source: 'google' },
+        safety: { source: 'osm', as_of: 'yesterday' },
+        green_aqi: 'openaq',
+      })
+    ).toEqual({});
+  });
+
+  it('treats non-objects as no provenance', () => {
+    expect(parseScoreProvenance(null)).toEqual({});
+    expect(parseScoreProvenance([])).toEqual({});
   });
 });
