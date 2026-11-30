@@ -84,7 +84,7 @@ describe('parseProjectDetails', () => {
       ocReceived: true,
       ocDate: '2025-11-25',
       rawCoordinates: { Latitude: '12.9401', Longitude: '77.7450' },
-      parserVersion: 2,
+      parserVersion: 3,
     });
   });
 
@@ -108,6 +108,15 @@ describe('parseProjectDetails', () => {
     expect(JSON.stringify(details)).not.toContain('560001');
     expect(JSON.stringify(details)).not.toContain('Someone');
     expect(JSON.stringify(details)).not.toContain('1234 5678');
+  });
+
+  it('falls back to the tower total, then the quarterly report, skipping zeros', () => {
+    const noTotal = DETAIL.replace(/<tr><td>Total Number[\s\S]*?<\/tr>/, '');
+    const tower = (n: string) => `<div>Tower</div><div>Details</div><div>Total No of Units</div><div>${n}</div><div>Project</div>`;
+    const report = '<div>Total number of Flats/Apartments of the Project</div><div>:</div><div>20</div>';
+    expect(parseProjectDetails(noTotal + tower('88')).totalUnits).toBe(88);
+    expect(parseProjectDetails(noTotal + tower('0') + report).totalUnits).toBe(20);
+    expect(parseProjectDetails(noTotal + tower('0')).totalUnits).toBeNull();
   });
 
   it('treats empty fields as unknown', () => {
