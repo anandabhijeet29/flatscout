@@ -673,11 +673,11 @@ export function InspectorPanel({
                 />
               )}
 
-              {/* Tracked Apartments inside this Micro-Market */}
+              {/* Shortlisted flats inside this Micro-Market */}
               <div className="pt-4 border-t border-slate-200 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-semibold text-slate-900">
-                    Tracked Ready-to-Move Units ({localApts.length})
+                    Your shortlist here ({localApts.length})
                   </h3>
                   <button
                     type="button"
@@ -690,7 +690,7 @@ export function InspectorPanel({
 
                 {localApts.length === 0 ? (
                   <div className="py-4 text-xs text-slate-500">
-                    No apartments tracked in {selectedMarket.name} yet.
+                    Nothing shortlisted in {selectedMarket.name} yet.
                   </div>
                 ) : (
                   <div className="divide-y divide-slate-100 border-t border-b border-slate-200">
@@ -822,7 +822,7 @@ export function InspectorPanel({
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
               <span>
-                Showing {apartments.length} tracked ready-to-move listings across 10 zones.
+                {apartments.length} shortlisted flats across {markets.length} areas.
               </span>
             </div>
           </div>

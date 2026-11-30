@@ -111,7 +111,7 @@ export interface MicroMarketNote {
 
 export type MapLayerMode = 'composite' | LivabilityPillarKey;
 
-export type WorkspaceView = 'map' | 'apartments' | 'markets';
+export type WorkspaceView = 'map' | 'projects' | 'apartments' | 'markets';
 
 export interface ApartmentFormInput {
   name: string;

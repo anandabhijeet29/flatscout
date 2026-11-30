@@ -289,7 +289,7 @@ export function ApartmentDrawer({
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div>
             <h2 id="apartment-drawer-title" className="text-base font-semibold text-slate-900">
-              {editingApartment ? 'Edit Tracked Apartment' : 'Track Ready-to-Move Apartment'}
+              {editingApartment ? 'Edit Shortlisted Flat' : 'Add a Flat to Your Shortlist'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Bengaluru coordinates auto-match enclosing micro-market

@@ -6,6 +6,7 @@ import { ApartmentsTableView } from './components/ApartmentsTableView';
 import { BengaluruMap } from './components/BengaluruMap';
 import { InspectorPanel } from './components/InspectorPanel';
 import { MicroMarketsView } from './components/MicroMarketsView';
+import { ProjectsView } from './components/ProjectsView';
 import { DEFAULT_WEIGHTS, STARTER_APARTMENTS } from './data/bengaluruData';
 import { GroundedMapPin } from './lib/mapsGrounding';
 import {
@@ -366,10 +367,12 @@ export default function App() {
     }
   };
 
-  const navItems: { id: WorkspaceView; label: string }[] = [
-    { id: 'map', label: 'Explore Map' },
-    { id: 'apartments', label: 'Apartments' },
-    { id: 'markets', label: 'Micro-Markets' },
+  // Short labels keep all four tabs on one row on phones.
+  const navItems: { id: WorkspaceView; label: string; short: string }[] = [
+    { id: 'map', label: 'Explore Map', short: 'Map' },
+    { id: 'projects', label: 'RERA Projects', short: 'Projects' },
+    { id: 'apartments', label: 'My Shortlist', short: 'Shortlist' },
+    { id: 'markets', label: 'Micro-Markets', short: 'Areas' },
   ];
 
   return (
@@ -404,7 +407,8 @@ export default function App() {
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                {item.label}
+                <span className="hidden sm:inline">{item.label}</span>
+                <span className="sm:hidden">{item.short}</span>
                 {active && (
                   <span className="absolute inset-x-0 bottom-0 h-0.5 bg-teal-700" />
                 )}
@@ -420,7 +424,7 @@ export default function App() {
             onClick={() => handleOpenAddDrawer()}
             className="px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Track Apartment
+            Add to Shortlist
           </button>
         </div>
       </header>
@@ -432,7 +436,13 @@ export default function App() {
           <span aria-hidden="true">·</span>
           <span>{markets.length} Micro-Markets</span>
           <span aria-hidden="true">·</span>
-          <span>{apartments.length} Ready-to-Move Units</span>
+          {user && (
+            <>
+              <span>{projects.length} RERA Projects</span>
+              <span aria-hidden="true">·</span>
+            </>
+          )}
+          <span>{apartments.length} Shortlisted</span>
         </div>
 
         <div className="flex items-center gap-3">
@@ -550,6 +560,17 @@ export default function App() {
               onOpenAddForMarket={(mId) => handleOpenAddDrawer(mId)}
               onGroundedPinsChange={handleGroundedPinsChange}
               isSignedIn={Boolean(user)}
+            />
+          </div>
+        )}
+
+        {activeView === 'projects' && (
+          <div className="flex-1 overflow-y-auto">
+            <ProjectsView
+              projects={projects}
+              isSignedIn={Boolean(user)}
+              onShowOnMap={handleFocusProject}
+              onShortlist={handleTrackProject}
             />
           </div>
         )}

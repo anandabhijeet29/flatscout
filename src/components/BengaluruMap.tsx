@@ -227,6 +227,9 @@ export function BengaluruMap({
   const onTrackProjectRef = useRef(onTrackProject);
   const pickMarkerRef = useRef<L.CircleMarker | null>(null);
   const hasMountedSelectionRef = useRef(false);
+  // Set when a project marker selects its area, so the map stays on the
+  // marker instead of flying to the area's centre.
+  const skipNextPanRef = useRef(false);
 
   const [basemap, setBasemap] = useState<BasemapStyle>('minimal');
   const [showPricePins, setShowPricePins] = useState(DEFAULT_ZOOM >= PRICE_PIN_MIN_ZOOM);
@@ -239,10 +242,14 @@ export function BengaluruMap({
   // Leaflet handlers are bound once, so they read the latest props via refs.
   const isPickingRef = useRef(isPickingLocation);
   const onPickRef = useRef(onPickLocation);
+  const onSelectMarketRef = useRef(onSelectMarket);
+  const selectedMarketIdRef = useRef(selectedMarketId);
   useLayoutEffect(() => {
     isPickingRef.current = isPickingLocation;
     onPickRef.current = onPickLocation;
     onTrackProjectRef.current = onTrackProject;
+    onSelectMarketRef.current = onSelectMarket;
+    selectedMarketIdRef.current = selectedMarketId;
   });
 
   // Initialize Leaflet map once + observe container resize
@@ -634,7 +641,7 @@ export function BengaluruMap({
            <div style="margin-top:6px;color:#64748b">Location as filed with RERA: ${escapeHtml(project.address || '—')}${project.pinCode ? ` (PIN ${project.pinCode})` : ''}</div>
            <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#475569">${escapeHtml(project.reraId)}</div>
            <div style="margin-top:8px;display:flex;gap:10px;align-items:center">
-             <button type="button" data-track-project style="background:#0f766e;color:#fff;border-radius:6px;padding:4px 10px;font-weight:600;font-size:12px;cursor:pointer">Track a flat here</button>
+             <button type="button" data-track-project style="background:#0f766e;color:#fff;border-radius:6px;padding:4px 10px;font-weight:600;font-size:12px;cursor:pointer">Shortlist a flat here</button>
              <a href="${RERA_COMPLETED_LIST_URL}" target="_blank" rel="noopener noreferrer" style="color:#0f766e;text-decoration:underline">RERA list</a>
            </div>
          </div>`
@@ -643,7 +650,15 @@ export function BengaluruMap({
         const button = e.popup.getElement()?.querySelector<HTMLButtonElement>('[data-track-project]');
         if (button) button.onclick = () => onTrackProjectRef.current(project);
       });
-      marker.on('click', (e) => L.DomEvent.stopPropagation(e));
+      marker.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        // Show the project's area in the inspector, keeping the map here.
+        const marketId = project.microMarketId;
+        if (marketId && marketId !== selectedMarketIdRef.current) {
+          skipNextPanRef.current = true;
+          onSelectMarketRef.current(marketId);
+        }
+      });
       marker.addTo(group);
       projectMarkersRef.current.set(project.reraId, marker);
     });
@@ -769,6 +784,10 @@ export function BengaluruMap({
     // animation; after that, fly to each new selection.
     const firstRender = !hasMountedSelectionRef.current;
     hasMountedSelectionRef.current = true;
+    if (skipNextPanRef.current) {
+      skipNextPanRef.current = false;
+      return;
+    }
     const goTo = (target: [number, number], zoom: number) => {
       if (firstRender) {
         if (!map.getBounds().contains(target)) map.setView(target, zoom);

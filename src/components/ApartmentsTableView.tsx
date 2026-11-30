@@ -137,16 +137,17 @@ export function ApartmentsTableView({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">
-            Ready-to-Move Apartment Tracker
+            My Shortlist
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Compare Bengaluru handover-ready units alongside weighted micro-market livability and Cauvery water availability.
+            Flats you're considering, with the price, size and OC proof you've checked, compared on area livability and Cauvery water.
+            To find buildings, browse RERA Projects.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-6 text-xs tabular-nums">
           <div>
-            <div className="text-slate-500">Matching Units</div>
+            <div className="text-slate-500">Matching Flats</div>
             <div className="mt-0.5 text-base font-mono font-semibold text-slate-900">
               {rows.length}
             </div>
@@ -188,7 +189,7 @@ export function ApartmentsTableView({
             aria-label="Filter by micro-market"
             className="h-9 px-3 text-xs text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-700"
           >
-            <option value="all">All 10 Micro-Markets</option>
+            <option value="all">All {markets.length} areas</option>
             {markets.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
@@ -252,12 +253,12 @@ export function ApartmentsTableView({
           <div className="px-6 py-14 text-center">
             <h3 className="text-sm font-semibold text-slate-900">
               {apartments.length === 0
-                ? 'No apartments tracked in your cloud workspace yet'
-                : 'No apartments match the active filters'}
+                ? 'Nothing shortlisted yet'
+                : 'No shortlisted flats match these filters'}
             </h3>
             <p className="mt-1.5 text-xs text-slate-500 max-w-md mx-auto">
               {apartments.length === 0
-                ? 'Add your first Bengaluru ready-to-move listing or load the 12 curated Bengaluru starter societies to begin comparing.'
+                ? 'Add a flat you’re considering, or start from a building in RERA Projects.'
                 : 'Try clearing search terms or switching stage and water filters.'}
             </p>
             <div className="mt-5 flex items-center justify-center gap-3">
@@ -267,7 +268,7 @@ export function ApartmentsTableView({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Add Apartment</span>
+                <span>Add to Shortlist</span>
               </button>
               {apartments.length === 0 && canSeedStarter && onSeedStarter && (
                 <button
