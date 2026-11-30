@@ -15,6 +15,7 @@ import {
   MicroMarket,
   TrackedApartment,
 } from '../types/flatscout';
+import { formatInr, formatOrDash, formatPct } from '../lib/format';
 
 interface BengaluruMapProps {
   apartments: TrackedApartment[];
@@ -425,7 +426,7 @@ export function BengaluruMap({
             ${escapeHtml(activeLabel)}: <strong style="color:#ffffff">${score.toFixed(1)} / 10</strong> (${band.label})
           </div>
           <div style="font-size:12px;color:#94a3b8;margin-top:2px">
-            Cauvery ${market.bwssbCauveryPct}% · AQI ${market.avgAqi} · ₹${market.medianPricePerSqft.toLocaleString('en-IN')}/sqft
+            Cauvery ${formatPct(market.bwssbCauveryPct)} · AQI ${formatOrDash(market.avgAqi)} · ${formatInr(market.medianPricePerSqft)}/sqft
           </div>
         </div>
       `;
@@ -677,28 +678,30 @@ export function BengaluruMap({
     const map = mapRef.current;
     if (!map || isPickingLocation) return;
 
-    if (!hasMountedSelectionRef.current) {
-      hasMountedSelectionRef.current = true;
-      return;
-    }
+    // On the map's first render (page load, or arriving from "Open on map"
+    // in another view) jump only if the selection is off-screen, without
+    // animation; after that, fly to each new selection.
+    const firstRender = !hasMountedSelectionRef.current;
+    hasMountedSelectionRef.current = true;
+    const goTo = (target: [number, number], zoom: number) => {
+      if (firstRender) {
+        if (!map.getBounds().contains(target)) map.setView(target, zoom);
+        return;
+      }
+      map.flyTo(target, zoom, { duration: 0.45 });
+    };
 
     if (selectedApartmentId) {
       const apt = apartments.find((a) => a.id === selectedApartmentId);
       if (apt) {
-        map.flyTo([apt.lat, apt.lng], Math.max(map.getZoom(), 13), {
-          duration: 0.45,
-        });
+        goTo([apt.lat, apt.lng], Math.max(map.getZoom(), 13));
         return;
       }
     }
 
     if (selectedMarketId) {
       const market = markets.find((m) => m.id === selectedMarketId);
-      if (market) {
-        map.flyTo(market.center, Math.max(map.getZoom(), 12), {
-          duration: 0.45,
-        });
-      }
+      if (market) goTo(market.center, Math.max(map.getZoom(), 12));
     }
   }, [markets, selectedApartmentId, selectedMarketId, apartments, isPickingLocation]);
 

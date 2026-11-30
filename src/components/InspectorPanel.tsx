@@ -29,6 +29,7 @@ import {
   MicroMarketNote,
   TrackedApartment,
 } from '../types/flatscout';
+import { formatInr, formatOrDash, formatPct } from '../lib/format';
 
 interface InspectorPanelProps {
   selectedMarket: MicroMarket | null;
@@ -506,7 +507,7 @@ export function InspectorPanel({
                     <p className="mt-1 text-xs text-slate-500">
                       {selectedMarket.zone} Bengaluru
                       <span aria-hidden="true"> · </span>
-                      Median ₹{selectedMarket.medianPricePerSqft.toLocaleString('en-IN')}/sq ft
+                      Median {formatInr(selectedMarket.medianPricePerSqft)}/sq ft
                     </p>
                   </div>
                   <div className="text-right shrink-0">
@@ -528,19 +529,19 @@ export function InspectorPanel({
                   <div>
                     <div className="text-slate-500">Cauvery Reach</div>
                     <div className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
-                      {selectedMarket.bwssbCauveryPct}%
+                      {formatPct(selectedMarket.bwssbCauveryPct)}
                     </div>
                   </div>
                   <div>
                     <div className="text-slate-500">Annual AQI</div>
                     <div className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
-                      {selectedMarket.avgAqi}
+                      {formatOrDash(selectedMarket.avgAqi)}
                     </div>
                   </div>
                   <div>
                     <div className="text-slate-500">Flood Risk</div>
                     <div className="mt-0.5 font-semibold text-slate-900">
-                      {selectedMarket.floodRisk}
+                      {formatOrDash(selectedMarket.floodRisk)}
                     </div>
                   </div>
                 </div>
@@ -788,7 +789,7 @@ export function InspectorPanel({
                           {market.name}
                         </div>
                         <div className="mt-0.5 text-xs text-slate-500 pl-6">
-                          Cauvery {market.bwssbCauveryPct}% · AQI {market.avgAqi} · {count}{' '}
+                          Cauvery {formatPct(market.bwssbCauveryPct)} · AQI {formatOrDash(market.avgAqi)} · {count}{' '}
                           {count === 1 ? 'unit' : 'units'}
                         </div>
                       </div>
