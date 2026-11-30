@@ -20,18 +20,22 @@ import {
   subscribeApartments,
   subscribeLivabilityWeights,
   subscribeMarketNotes,
+  loadProjects,
   updateApartment,
   updateApartmentStatusAndNotes,
 } from './lib/data';
 import { useMicroMarkets } from './lib/markets';
+import { projectToPrefill } from './lib/rera';
 import { isSupabaseConfigured } from './lib/supabase';
 import {
   ApartmentFormInput,
   ApartmentStatus,
+  DrawerPrefill,
   LivabilityWeights,
   MapLayerMode,
   MarketVerdict,
   MicroMarketNote,
+  ReraProject,
   TrackedApartment,
   WorkspaceView,
 } from './types/flatscout';
@@ -79,6 +83,13 @@ export default function App() {
   const [drawerSession, setDrawerSession] = useState(0);
   const [editingApartment, setEditingApartment] = useState<TrackedApartment | null>(null);
   const [drawerInitialMarketId, setDrawerInitialMarketId] = useState<string | null>(null);
+  const [drawerPrefill, setDrawerPrefill] = useState<DrawerPrefill | null>(null);
+
+  // Karnataka RERA projects (signed-in only)
+  const [projects, setProjects] = useState<ReraProject[]>([]);
+  // A request to show one project on the map; the nonce lets the same
+  // project be focused again.
+  const [projectFocus, setProjectFocus] = useState<{ reraId: string; nonce: number } | null>(null);
   const [isPickingLocation, setIsPickingLocation] = useState(false);
   const [pickedCoords, setPickedCoords] = useState<[number, number] | null>(null);
 
@@ -143,10 +154,18 @@ export default function App() {
       (err) => setBannerError(err.message)
     );
 
+    let projectsActive = true;
+    loadProjects().then(
+      (rows) => projectsActive && setProjects(rows),
+      (err) => projectsActive && setBannerError(err.message)
+    );
+
     return () => {
       unsubApts();
       unsubWeights();
       unsubNotes();
+      projectsActive = false;
+      setProjects([]);
     };
   }, [authReady, userId]);
 
@@ -207,13 +226,24 @@ export default function App() {
     []
   );
 
-  const handleOpenAddDrawer = (marketId?: string) => {
+  const handleOpenAddDrawer = (marketId?: string, prefill?: DrawerPrefill) => {
     setEditingApartment(null);
     setDrawerInitialMarketId(marketId ?? selectedMarketId ?? 'indiranagar');
+    setDrawerPrefill(prefill ?? null);
     setPickedCoords(null);
     setDrawerSession((n) => n + 1);
     setDrawerOpen(true);
   };
+
+  // The map keeps this in a ref, so a new function each render is fine.
+  const handleTrackProject = (project: ReraProject) => {
+    handleOpenAddDrawer(project.microMarketId ?? undefined, projectToPrefill(project));
+  };
+
+  const handleFocusProject = useCallback((reraId: string) => {
+    setActiveView('map');
+    setProjectFocus((prev) => ({ reraId, nonce: (prev?.nonce ?? 0) + 1 }));
+  }, []);
 
   const handleOpenEditDrawer = (apartment: TrackedApartment) => {
     setEditingApartment(apartment);
@@ -483,6 +513,9 @@ export default function App() {
           <div className="flex-1 flex flex-col md:flex-row md:min-h-0">
             <BengaluruMap
               apartments={apartments}
+              projects={projects}
+              projectFocus={projectFocus}
+              onTrackProject={handleTrackProject}
               groundedPins={groundedPins}
               groundedSourceLabel={groundedSourceLabel}
               weights={weights}
@@ -498,6 +531,8 @@ export default function App() {
               onCancelPickLocation={handleCancelPickLocation}
             />
             <InspectorPanel
+              projects={projects}
+              onFocusProject={handleFocusProject}
               selectedMarket={selectedMarket}
               selectedApartment={selectedApartment}
               apartments={apartments}
@@ -561,6 +596,7 @@ export default function App() {
         open={drawerOpen}
         session={drawerSession}
         editingApartment={editingApartment}
+        prefill={drawerPrefill}
         initialMarketId={drawerInitialMarketId}
         pickedCoords={pickedCoords}
         onStartPickOnMap={handleStartPickOnMap}

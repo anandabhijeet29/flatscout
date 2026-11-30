@@ -13,12 +13,19 @@ import {
   LivabilityWeights,
   MapLayerMode,
   MicroMarket,
+  ReraProject,
   TrackedApartment,
 } from '../types/flatscout';
 import { formatInr, formatOrDash, formatPct } from '../lib/format';
+import { formatIsoDate, RERA_COMPLETED_LIST_URL, titleCase } from '../lib/rera';
 
 interface BengaluruMapProps {
   apartments: TrackedApartment[];
+  /** Karnataka RERA projects (empty when signed out). */
+  projects: ReraProject[];
+  /** Show this project: fly to it and open its popup. */
+  projectFocus: { reraId: string; nonce: number } | null;
+  onTrackProject: (project: ReraProject) => void;
   groundedPins: GroundedMapPin[];
   groundedSourceLabel: string | null;
   weights: LivabilityWeights;
@@ -190,6 +197,9 @@ function isSafeHttpsUrl(uri?: string): boolean {
 
 export function BengaluruMap({
   apartments,
+  projects,
+  projectFocus,
+  onTrackProject,
   groundedPins,
   groundedSourceLabel,
   weights,
@@ -212,6 +222,9 @@ export function BengaluruMap({
   const polygonLayerRef = useRef<L.LayerGroup | null>(null);
   const poiLayerRef = useRef<L.LayerGroup | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const projectLayerRef = useRef<L.LayerGroup | null>(null);
+  const projectMarkersRef = useRef(new Map<string, L.Marker>());
+  const onTrackProjectRef = useRef(onTrackProject);
   const pickMarkerRef = useRef<L.CircleMarker | null>(null);
   const hasMountedSelectionRef = useRef(false);
 
@@ -220,6 +233,7 @@ export function BengaluruMap({
   const [showZones, setShowZones] = useState(true);
   const [showTransit, setShowTransit] = useState(true);
   const [showGroundedPois, setShowGroundedPois] = useState(true);
+  const [showProjects, setShowProjects] = useState(true);
   const [showLayerMenu, setShowLayerMenu] = useState(false);
 
   // Leaflet handlers are bound once, so they read the latest props via refs.
@@ -228,6 +242,7 @@ export function BengaluruMap({
   useLayoutEffect(() => {
     isPickingRef.current = isPickingLocation;
     onPickRef.current = onPickLocation;
+    onTrackProjectRef.current = onTrackProject;
   });
 
   // Initialize Leaflet map once + observe container resize
@@ -248,6 +263,7 @@ export function BengaluruMap({
     transitLayerRef.current = L.layerGroup().addTo(map);
     polygonLayerRef.current = L.layerGroup().addTo(map);
     poiLayerRef.current = L.layerGroup().addTo(map);
+    projectLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
 
     map.on('zoomend', () => {
@@ -287,6 +303,8 @@ export function BengaluruMap({
       transitLayerRef.current = null;
       polygonLayerRef.current = null;
       poiLayerRef.current = null;
+      projectLayerRef.current = null;
+      projectMarkersRef.current.clear();
       markerLayerRef.current = null;
       pickMarkerRef.current = null;
     };
@@ -574,6 +592,74 @@ export function BengaluruMap({
     });
   }, [groundedPins, showGroundedPois]);
 
+  // Render Karnataka RERA projects (signed-in only; empty otherwise)
+  useEffect(() => {
+    const group = projectLayerRef.current;
+    if (!group) return;
+    group.clearLayers();
+    projectMarkersRef.current.clear();
+    if (!showProjects) return;
+
+    projects.forEach((project) => {
+      const hasOc = project.ocReceived === true;
+      const icon = L.divIcon({
+        className: 'flatscout-rera-pin',
+        iconSize: [12, 12],
+        iconAnchor: [6, 6],
+        html: `<div style="
+            width:10px;height:10px;margin:1px;transform:rotate(45deg);
+            background:${hasOc ? '#4f46e5' : '#ffffff'};
+            border:2px solid ${hasOc ? '#ffffff' : '#4f46e5'};
+            box-shadow:0 1px 3px rgba(15,23,42,0.4);
+          "></div>`,
+      });
+      const name = titleCase(project.name);
+      const ocLine = hasOc
+        ? `OC received ${formatIsoDate(project.ocDate)}`
+        : project.ocReceived === false
+        ? 'OC not received (per RERA)'
+        : 'OC status not listed';
+      const marker = L.marker([project.lat, project.lng], { icon, zIndexOffset: 50 });
+      marker.bindTooltip(
+        `<div style="font-weight:600;font-size:12px">${escapeHtml(name)}</div>
+         <div style="font-size:12px;color:#cbd5e1">${project.totalUnits ?? '?'} units · ${escapeHtml(ocLine)}</div>`,
+        { direction: 'top', offset: [0, -8], className: 'flatscout-tooltip' }
+      );
+      marker.bindPopup(
+        `<div style="max-width:260px;font-family:'DM Sans',sans-serif;font-size:12px;color:#334155;line-height:1.45">
+           <div style="font-weight:700;font-size:14px;color:#0f172a">${escapeHtml(name)}</div>
+           <div>${escapeHtml(titleCase(project.promoter))}</div>
+           <div style="margin-top:6px"><b>${project.totalUnits ?? '?'}</b> units · ${escapeHtml(ocLine)}</div>
+           <div>Applied for completion ${formatIsoDate(project.completionAppliedOn)}</div>
+           <div style="margin-top:6px;color:#64748b">Location as filed with RERA: ${escapeHtml(project.address || '—')}${project.pinCode ? ` (PIN ${project.pinCode})` : ''}</div>
+           <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#475569">${escapeHtml(project.reraId)}</div>
+           <div style="margin-top:8px;display:flex;gap:10px;align-items:center">
+             <button type="button" data-track-project style="background:#0f766e;color:#fff;border-radius:6px;padding:4px 10px;font-weight:600;font-size:12px;cursor:pointer">Track a flat here</button>
+             <a href="${RERA_COMPLETED_LIST_URL}" target="_blank" rel="noopener noreferrer" style="color:#0f766e;text-decoration:underline">RERA list</a>
+           </div>
+         </div>`
+      );
+      marker.on('popupopen', (e: L.PopupEvent) => {
+        const button = e.popup.getElement()?.querySelector<HTMLButtonElement>('[data-track-project]');
+        if (button) button.onclick = () => onTrackProjectRef.current(project);
+      });
+      marker.on('click', (e) => L.DomEvent.stopPropagation(e));
+      marker.addTo(group);
+      projectMarkersRef.current.set(project.reraId, marker);
+    });
+  }, [projects, showProjects]);
+
+  // Show a project picked elsewhere (e.g. the inspector list). Runs after
+  // the render effect above, so the markers already exist.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !projectFocus) return;
+    const marker = projectMarkersRef.current.get(projectFocus.reraId);
+    if (!marker) return;
+    map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 14), { duration: 0.45 });
+    map.once('moveend', () => marker.openPopup());
+  }, [projectFocus]);
+
   // Render Apartment Markers
   useEffect(() => {
     const group = markerLayerRef.current;
@@ -825,6 +911,17 @@ export function BengaluruMap({
                     className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
                   />
                 </label>
+                {projects.length > 0 && (
+                  <label className="flex items-center justify-between text-slate-700 cursor-pointer">
+                    <span>RERA projects ({projects.length})</span>
+                    <input
+                      type="checkbox"
+                      checked={showProjects}
+                      onChange={(e) => setShowProjects(e.target.checked)}
+                      className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                    />
+                  </label>
+                )}
                 <label className="flex items-center justify-between text-slate-700 cursor-pointer">
                   <span>Google Maps Places ({groundedPins.length})</span>
                   <input
