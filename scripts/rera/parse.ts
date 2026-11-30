@@ -33,7 +33,15 @@ export interface ProjectDetails {
    * Site coordinates only; not personal data.
    */
   rawCoordinates: Record<string, string>;
+  /** PARSER_VERSION that produced this entry (absent = 1). */
+  parserVersion?: number;
 }
+
+/**
+ * Bumped when a field the cache can't re-derive starts being read (v2: unit
+ * counts from older filings), so the importer knows which entries to refetch.
+ */
+export const PARSER_VERSION = 2;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 
@@ -132,13 +140,14 @@ function inRegion(lat: number, lng: number): boolean {
 /**
  * One coordinate as promoters type it: decimal degrees ("12.9221"),
  * degrees-minutes-seconds with any symbols ("12°53'26.7\"N", "12* 57' 15.40\"",
- * "13 1 46"), seconds split by a space ("12 55 58 55" = 12°55'58.55"), or two
- * values joined by "&" (the first is used). Anything else → NaN.
+ * "13 1 46", "13 degree 13 minute 48.96 second"), seconds split by a space
+ * ("12 55 58 55" = 12°55'58.55"), or two values joined by "&" (the first is
+ * used). Anything else → NaN.
  */
 export function parseCoordinate(text: string | null | undefined): number {
-  const first = (text ?? '').split('&')[0];
+  const first = (text ?? '').split('&')[0].replace(/degrees?|deg|minutes?|mins?|seconds?|secs?/gi, ' ');
   const parts = first.match(/\d+(?:\.\d+)?/g);
-  if (!parts || /[a-z]{4,}/i.test(first.replace(/deg/gi, ''))) return NaN;
+  if (!parts || /[a-z]{4,}/i.test(first)) return NaN;
   const n = parts.map(Number);
   let degrees: number;
   if (n.length === 1) degrees = n[0];
@@ -169,10 +178,34 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
+
+/**
+ * Last resort for filings that put values in the wrong boxes ("12.97,77.70"
+ * in one field, or the latitude in both of a corner's fields and the
+ * longitude in the next corner's): read every value in every field, sort
+ * them into latitudes and longitudes by range (the two never overlap
+ * around Bengaluru), and take the median of each.
+ */
+function pooledLocation(raw: Record<string, string>): { lat: number; lng: number } | null {
+  const lats: number[] = [];
+  const lngs: number[] = [];
+  for (const text of Object.values(raw)) {
+    // Split "lat,lng" and "12°48'16"N 77°42'38"E" into separate values.
+    for (const piece of text.split(/[,;&]|(?<=[NSEW])\s*(?=\d)/)) {
+      const v = parseCoordinate(piece);
+      if (v >= REGION.minLat && v <= REGION.maxLat) lats.push(v);
+      else if (v >= REGION.minLng && v <= REGION.maxLng) lngs.push(v);
+    }
+  }
+  if (lats.length === 0 || lngs.length === 0) return null;
+  return { lat: round6(median(lats)), lng: round6(median(lngs)) };
+}
+
 /**
  * The project's location from its filed coordinates: the single point if
  * given, otherwise the median of the valid plot corners (so one mistyped
- * corner can't drag it away).
+ * corner can't drag it away), otherwise the pooled values of every field.
  */
 export function locateProject(raw: Record<string, string>): { lat: number; lng: number } | null {
   const single = normaliseCoordinates(raw['Latitude'] ?? null, raw['Longitude'] ?? null);
@@ -180,9 +213,31 @@ export function locateProject(raw: Record<string, string>): { lat: number; lng: 
   const corners = CORNERS.map((c) =>
     normaliseCoordinates(raw[`${c} Latitude`] ?? null, raw[`${c} Longitude`] ?? null)
   ).filter((p): p is { lat: number; lng: number } => p !== null);
-  if (corners.length === 0) return null;
-  const round = (v: number) => Math.round(v * 1e6) / 1e6;
-  return { lat: round(median(corners.map((p) => p.lat))), lng: round(median(corners.map((p) => p.lng))) };
+  if (corners.length === 0) return pooledLocation(raw);
+  return { lat: round6(median(corners.map((p) => p.lat))), lng: round6(median(corners.map((p) => p.lng))) };
+}
+
+/**
+ * Older filings have no total-units field; they list each inventory type
+ * ("Type of Inventory" / "No of Inventory") under Development Details. Sum
+ * the first block only; a later block repeats it for the registered plan.
+ */
+function inventoryTotal(lines: string[], from: number): number | null {
+  const start = lines.indexOf('Type of Inventory', from);
+  if (start === -1) return null;
+  let total = 0;
+  let found = false;
+  for (let i = start; i < Math.min(lines.length, start + 400); i++) {
+    if (lines[i] === 'External Development' || lines[i].startsWith('Total units, Sold and Unsold')) break;
+    if (lines[i] !== 'No of Inventory') continue;
+    let j = i + 1;
+    while (j < lines.length && lines[j] === ':') j++;
+    if (/^\d{1,5}$/.test(lines[j] ?? '')) {
+      total += Number(lines[j]);
+      found = true;
+    }
+  }
+  return found && total > 0 ? total : null;
 }
 
 /** Project-level facts from a project detail page. */
@@ -207,10 +262,11 @@ export function parseProjectDetails(html: string): ProjectDetails {
     lat: coords?.lat ?? null,
     lng: coords?.lng ?? null,
     approvingAuthority: valueAfter(lines, 'Approving Authority', from).value ?? '',
-    totalUnits: units && /^\d{1,6}$/.test(units) ? Number(units) : null,
+    totalUnits: units && /^\d{1,6}$/.test(units) ? Number(units) : inventoryTotal(lines, from),
     ocReceived: ocText === 'YES' ? true : ocText === 'NO' ? false : null,
     ocDate: parseIndianDate(valueAfter(lines, 'Occupancy certificate received date').value),
     rawCoordinates,
+    parserVersion: PARSER_VERSION,
   };
 }
 
