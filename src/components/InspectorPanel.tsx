@@ -30,7 +30,7 @@ import {
   MicroMarketNote,
   TrackedApartment,
 } from '../types/flatscout';
-import { formatInr, formatOrDash, formatPct } from '../lib/format';
+import { formatConfig, formatInr, formatOrDash, formatPct, formatPriceCr } from '../lib/format';
 import { formatIsoDate, titleCase } from '../lib/rera';
 
 interface InspectorPanelProps {
@@ -268,11 +268,13 @@ export function InspectorPanel({
                 </div>
                 <div className="text-right shrink-0">
                   <div className="text-lg font-semibold font-mono tabular-nums text-slate-900">
-                    ₹{selectedApartment.priceCr.toFixed(2)} Cr
+                    {selectedApartment.priceCr === null ? 'Price not added' : formatPriceCr(selectedApartment.priceCr)}
                   </div>
-                  <div className="text-xs font-mono tabular-nums text-slate-500">
-                    ₹{formatPricePerSqft(selectedApartment.priceCr, selectedApartment.sqft).toLocaleString('en-IN')}/sq ft
-                  </div>
+                  {formatPricePerSqft(selectedApartment.priceCr, selectedApartment.sqft) !== null && (
+                    <div className="text-xs font-mono tabular-nums text-slate-500">
+                      {formatInr(formatPricePerSqft(selectedApartment.priceCr, selectedApartment.sqft))}/sq ft
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -281,7 +283,7 @@ export function InspectorPanel({
                 <div>
                   <div className="text-slate-500">Configuration</div>
                   <div className="mt-0.5 font-medium text-slate-900 tabular-nums">
-                    {selectedApartment.bhk} · {selectedApartment.sqft.toLocaleString('en-IN')} sq ft
+                    {formatConfig(selectedApartment.bhk, selectedApartment.sqft)}
                   </div>
                 </div>
                 <div>
@@ -706,12 +708,12 @@ export function InspectorPanel({
                             {apt.name}
                           </div>
                           <div className="text-xs text-slate-500 truncate">
-                            {apt.bhk} · {apt.sqft.toLocaleString('en-IN')} sq ft · {apt.status}
+                            {formatConfig(apt.bhk, apt.sqft)} · {apt.status}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
                           <div className="text-xs font-mono font-semibold tabular-nums text-slate-900">
-                            ₹{apt.priceCr.toFixed(2)} Cr
+                            {formatPriceCr(apt.priceCr)}
                           </div>
                           <div className="text-xs text-slate-500">
                             {apt.waterSource.split(' ')[0]}

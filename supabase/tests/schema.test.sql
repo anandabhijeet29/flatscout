@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(25);
+select plan(27);
 
 -- ---------------------------------------------------------------------------
 -- Structure
@@ -80,6 +80,21 @@ $$;
 select lives_ok(
   $$ select pg_temp.insert_apartment() $$,
   'a valid apartment can be inserted'
+);
+
+select lives_ok(
+  $$ insert into public.apartments (user_id, name, builder, lat, lng, bhk, possession_year)
+     values ('11111111-1111-1111-1111-111111111111', 'No Price Yet', 'Test Builder',
+             12.98, 77.73, '3 BHK', 2020) $$,
+  'an apartment without a price or area can be inserted'
+);
+
+select throws_ok(
+  $$ insert into public.apartments (user_id, name, builder, lat, lng, price_cr, sqft, bhk, possession_year)
+     values ('11111111-1111-1111-1111-111111111111', 'Too Cheap', 'Test Builder',
+             12.98, 77.73, 0.05, null, '3 BHK', 2020) $$,
+  '23514', null,
+  'a price, when given, must still be in range'
 );
 
 select is(

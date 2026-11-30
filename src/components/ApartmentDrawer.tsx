@@ -85,8 +85,8 @@ export function ApartmentDrawer({
       setBuilder(editingApartment.builder);
       setLat(editingApartment.lat.toFixed(5));
       setLng(editingApartment.lng.toFixed(5));
-      setPriceCr(editingApartment.priceCr.toString());
-      setSqft(editingApartment.sqft.toString());
+      setPriceCr(editingApartment.priceCr?.toString() ?? '');
+      setSqft(editingApartment.sqft?.toString() ?? '');
       setBhk(editingApartment.bhk);
       setPossessionYear(editingApartment.possessionYear.toString());
       setReraId(editingApartment.reraId);
@@ -203,8 +203,9 @@ export function ApartmentDrawer({
 
     const parsedLat = Number(lat);
     const parsedLng = Number(lng);
-    const parsedPrice = Number(priceCr);
-    const parsedSqft = Number(sqft);
+    // Blank = not known yet (RERA publishes neither); fill in later.
+    const parsedPrice = priceCr.trim() === '' ? null : Number(priceCr);
+    const parsedSqft = sqft.trim() === '' ? null : Number(sqft);
     const parsedYear = Number(possessionYear);
 
     if (name.trim().length < 2) {
@@ -223,11 +224,11 @@ export function ApartmentDrawer({
       setError('Longitude must fall inside the Bengaluru region (77.35 to 77.95).');
       return;
     }
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 0.2 || parsedPrice > 50) {
+    if (parsedPrice !== null && (!Number.isFinite(parsedPrice) || parsedPrice < 0.2 || parsedPrice > 50)) {
       setError('Asking price must be between ₹0.20 Cr and ₹50.00 Cr.');
       return;
     }
-    if (!Number.isFinite(parsedSqft) || parsedSqft < 300 || parsedSqft > 15000) {
+    if (parsedSqft !== null && (!Number.isFinite(parsedSqft) || parsedSqft < 300 || parsedSqft > 15000)) {
       setError('Area must be between 300 and 15,000 sq ft.');
       return;
     }
@@ -255,7 +256,7 @@ export function ApartmentDrawer({
           lat: parsedLat,
           lng: parsedLng,
           priceCr: parsedPrice,
-          sqft: Math.round(parsedSqft),
+          sqft: parsedSqft === null ? null : Math.round(parsedSqft),
           bhk,
           possessionYear: Math.round(parsedYear),
           reraId: reraId.trim(),
@@ -434,7 +435,7 @@ export function ApartmentDrawer({
             <div className="grid grid-cols-3 gap-3">
               <div>
                 <label htmlFor="apt-price" className="block text-xs font-medium text-slate-700 mb-1">
-                  Price (₹ Cr)
+                  Price (₹ Cr) <span className="font-normal text-slate-500">optional</span>
                 </label>
                 <input
                   id="apt-price"
@@ -442,7 +443,6 @@ export function ApartmentDrawer({
                   step="0.01"
                   min="0.2"
                   max="50"
-                  required
                   placeholder="e.g. 1.85"
                   value={priceCr}
                   onChange={(e) => setPriceCr(e.target.value)}
@@ -451,14 +451,13 @@ export function ApartmentDrawer({
               </div>
               <div>
                 <label htmlFor="apt-sqft" className="block text-xs font-medium text-slate-700 mb-1">
-                  Area (sq ft)
+                  Area (sq ft) <span className="font-normal text-slate-500">optional</span>
                 </label>
                 <input
                   id="apt-sqft"
                   type="number"
                   min="300"
                   max="15000"
-                  required
                   placeholder="e.g. 1620"
                   value={sqft}
                   onChange={(e) => setSqft(e.target.value)}
@@ -640,8 +639,8 @@ export function ApartmentDrawer({
               {submitting
                 ? 'Saving...'
                 : editingApartment
-                ? 'Update Apartment'
-                : 'Add to Tracker'}
+                ? 'Save Changes'
+                : 'Add to Shortlist'}
             </button>
           </div>
         </form>

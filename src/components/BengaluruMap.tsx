@@ -16,7 +16,7 @@ import {
   ReraProject,
   TrackedApartment,
 } from '../types/flatscout';
-import { formatInr, formatOrDash, formatPct } from '../lib/format';
+import { formatConfig, formatInr, formatOrDash, formatPct } from '../lib/format';
 import { formatIsoDate, RERA_COMPLETED_LIST_URL, titleCase } from '../lib/rera';
 
 interface BengaluruMapProps {
@@ -703,7 +703,7 @@ export function BengaluruMap({
           : '#0f172a';
 
       const borderColor = isSelected ? '#0f766e' : '#0f172a';
-      const priceLabel = `₹${apt.priceCr.toFixed(2)}Cr`;
+      const priceLabel = apt.priceCr === null ? 'No price' : `₹${apt.priceCr.toFixed(2)}Cr`;
 
       const icon = !showPricePins && !isSelected
         ? L.divIcon({
@@ -756,7 +756,7 @@ export function BengaluruMap({
 
       marker.bindTooltip(
         `<div style="font-weight:600;font-size:12px">${escapeHtml(apt.name)}</div>
-         <div style="font-size:12px;color:#cbd5e1">${priceLabel} · ${escapeHtml(apt.bhk)} · ${apt.sqft.toLocaleString('en-IN')} sq ft · ${escapeHtml(apt.status)}</div>`,
+         <div style="font-size:12px;color:#cbd5e1">${priceLabel} · ${escapeHtml(formatConfig(apt.bhk, apt.sqft))} · ${escapeHtml(apt.status)}</div>`,
         {
           direction: 'top',
           offset: [0, -10],

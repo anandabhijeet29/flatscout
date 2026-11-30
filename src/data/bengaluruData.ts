@@ -713,8 +713,9 @@ export function findEnclosingMicroMarket(
   return null;
 }
 
-export function formatPricePerSqft(priceCr: number, sqft: number): number {
-  if (!sqft || sqft <= 0) return 0;
+/** ₹ per sq ft, or null when the price or area isn't known yet. */
+export function formatPricePerSqft(priceCr: number | null, sqft: number | null): number | null {
+  if (priceCr === null || sqft === null || sqft <= 0) return null;
   return Math.round((priceCr * 10_000_000) / sqft);
 }
 

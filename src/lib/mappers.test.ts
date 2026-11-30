@@ -79,6 +79,12 @@ describe('rowToApartment', () => {
   it('maps a null checked-on date to an empty string', () => {
     expect(rowToApartment({ ...row, oc_checked_on: null }).ocCheckedOn).toBe('');
   });
+
+  it('keeps an unknown price and area as null', () => {
+    const apt = rowToApartment({ ...row, price_cr: null, sqft: null });
+    expect(apt.priceCr).toBeNull();
+    expect(apt.sqft).toBeNull();
+  });
 });
 
 describe('apartmentToWrite', () => {
@@ -101,6 +107,12 @@ describe('apartmentToWrite', () => {
     expect(write.notes).toBe('note');
     expect(write.price_cr).toBe(2.11);
     expect(write.sqft).toBe(1600);
+  });
+
+  it('sends an unknown price and area as null', () => {
+    const blank = apartmentToWrite({ ...form, priceCr: null, sqft: null });
+    expect(blank.price_cr).toBeNull();
+    expect(blank.sqft).toBeNull();
   });
 });
 
