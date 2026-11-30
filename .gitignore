@@ -9,3 +9,6 @@ coverage/
 
 # Local `deno check` runs
 deno.lock
+
+# Local data-pipeline caches (raw OpenStreetMap extracts; never commit)
+.cache/

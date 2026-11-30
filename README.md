@@ -16,9 +16,10 @@ You set the pillar weights; the map, scorecards and rankings follow them. Live
 Google Search and Google Maps briefs (via Gemini grounding) add current news
 and nearby places for any market.
 
-> **Data status.** The ten bundled micro-market scores and boundaries are
-> hand-made placeholders (`data_source = 'placeholder'`), not measured data.
-> Treat them as a starting point to replace with sourced, dated figures.
+> **Data status.** The ten micro-market boundaries and most pillar scores are
+> still hand-made placeholders. **Social Infra** is measured from
+> OpenStreetMap by the data pipeline (below); the inspector labels every
+> pillar as sourced (with its date) or placeholder.
 
 ## Stack
 
@@ -90,6 +91,41 @@ file (free-tier keys have no quota for grounded calls), then:
 supabase functions serve --env-file supabase/functions/.env
 ```
 
+## Data pipeline (OpenStreetMap)
+
+`npm run data:osm` replaces the placeholder **Social Infra** scores with
+measured ones. It downloads groceries, pharmacies, clinics, hospitals,
+schools, parks and Namma Metro stations from the Overpass API, lays a 250 m
+grid of points over each micro-market, and measures the share of points
+within walking distance of each amenity:
+
+| Indicator | Within |
+| --- | --- |
+| Grocery, pharmacy, clinic or doctor, park | 500 m |
+| School, hospital | 1 km |
+
+Social Infra (0–10) is the mean of those six shares × 10. The median
+distance to a metro station is stored too, but doesn't change Commute yet
+(that pillar also needs peak-hour drive times). Thresholds live in
+`scripts/osm/indicators.ts`; looser distances score ~100% everywhere and stop
+telling areas apart.
+
+Each value is written to `indicator_values` with its source, method and the
+OSM data date; `micro_markets.score_provenance` records which pillars are
+sourced. Results reflect what is **mapped** in OSM, so newer suburbs can
+score low partly because they are under-mapped.
+
+```bash
+npm run data:osm -- --dry-run
+```
+
+prints the results without writing. To write, put the project's
+**service_role** key in `.env.local` as `SUPABASE_SERVICE_ROLE_KEY` (with
+`SUPABASE_URL` or `VITE_SUPABASE_URL`), then run `npm run data:osm`. That key
+bypasses Row Level Security: keep it local, never in a `VITE_` variable or in
+Vercel. Raw OSM extracts are cached for the day in `.cache/osm/` (git-ignored;
+`--refresh` re-downloads). OSM data is © OpenStreetMap contributors, ODbL.
+
 ## Scripts
 
 | Command | What it does |
@@ -103,6 +139,7 @@ supabase functions serve --env-file supabase/functions/.env
 | `npm run db:test` | pgTAP tests for schema, RLS and PostGIS (needs `db:start`) |
 | `npm run db:reset` | Rebuild the local database from migrations + seed |
 | `npm run db:types` | Regenerate `src/types/database.ts` from the local schema |
+| `npm run data:osm` | Measure Social Infra from OpenStreetMap (`-- --dry-run` to preview) |
 
 CI (`.github/workflows/ci.yml`) runs the app checks and build, a Deno type
 check of the Edge Functions, and the pgTAP suite against a fresh Postgres.
@@ -117,6 +154,7 @@ src/
   lib/mappers.ts          row <-> domain model mapping
   lib/domain.ts           validation shared with the DB constraints
   data/bengaluruData.ts   pillar metadata, presets, placeholder markets
+scripts/osm/              OpenStreetMap data pipeline (Overpass → indicators → scores)
 supabase/
   migrations/             schema, RLS, PostGIS (source of truth)
   tests/                  pgTAP tests

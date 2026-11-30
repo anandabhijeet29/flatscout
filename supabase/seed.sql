@@ -1,8 +1,12 @@
--- Local development seed. Runs on `supabase db reset`; never on the hosted project.
+-- Micro-market seed. Runs on `supabase db reset` locally. It was also loaded
+-- once into the hosted project (2026-11-30, `db push --include-seed`) so the
+-- app has areas to assign flats to; do not re-run it there, as it would
+-- overwrite sourced scores.
 --
 -- Generated once from src/data/bengaluruData.ts (BENGALURU_MICRO_MARKETS).
 -- Every score and civic figure here is a hand-entered PLACEHOLDER, not
--- sourced data (data_source = 'placeholder'). The data pipeline replaces it.
+-- sourced data (data_source = 'placeholder'). The data pipeline replaces
+-- pillar scores as they are sourced (see micro_markets.score_provenance).
 --
 -- Sample apartments are not seeded: apartments belong to a signed-in user,
 -- and the app offers "Load sample units" after sign-in instead.

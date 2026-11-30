@@ -89,6 +89,50 @@ export type Database = {
           },
         ]
       }
+      indicator_values: {
+        Row: {
+          as_of: string
+          attribution: string
+          indicator: string
+          method: string
+          micro_market_id: string
+          source: string
+          unit: string
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          as_of: string
+          attribution?: string
+          indicator: string
+          method?: string
+          micro_market_id: string
+          source: string
+          unit: string
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          as_of?: string
+          attribution?: string
+          indicator?: string
+          method?: string
+          micro_market_id?: string
+          source?: string
+          unit?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "indicator_values_micro_market_id_fkey"
+            columns: ["micro_market_id"]
+            isOneToOne: false
+            referencedRelation: "micro_markets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       market_notes: {
         Row: {
           market_id: string
@@ -140,6 +184,7 @@ export type Database = {
           name: string
           score_commute: number
           score_green_aqi: number
+          score_provenance: Json
           score_safety: number
           score_social_infra: number
           score_water_civic: number
@@ -165,6 +210,7 @@ export type Database = {
           name: string
           score_commute: number
           score_green_aqi: number
+          score_provenance?: Json
           score_safety: number
           score_social_infra: number
           score_water_civic: number
@@ -190,6 +236,7 @@ export type Database = {
           name?: string
           score_commute?: number
           score_green_aqi?: number
+          score_provenance?: Json
           score_safety?: number
           score_social_infra?: number
           score_water_civic?: number

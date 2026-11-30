@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 // covered by pgTAP tests in supabase/tests (`npm run db:test`).
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts', 'supabase/functions/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'supabase/functions/**/*.test.ts'],
     environment: 'node',
   },
 });
